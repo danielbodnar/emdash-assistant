@@ -1,0 +1,26 @@
+{
+	"requestId": "fixture-request",
+	"resolvedSearchType": "neural",
+	"results": [
+		{
+			"id": "https://docs.example.org/plugins/",
+			"title": "Plugins & extensions | EmDash docs",
+			"url": "https://docs.example.org/plugins/",
+			"publishedDate": "2026-11-02T00:00:00.000Z",
+			"author": null,
+			"text": "Plugins & extensions. Build plugins for EmDash: hooks, storage, admin pages and API routes.",
+			"highlights": ["Build plugins for EmDash: hooks, storage, admin pages and API routes."],
+			"highlightScores": [0.62]
+		},
+		{
+			"id": "https://blog.example.net/native-plugin",
+			"title": "Writing a native plugin",
+			"url": "https://blog.example.net/native-plugin",
+			"publishedDate": null,
+			"author": "A writer",
+			"text": "A walkthrough of a native plugin with a React admin page.",
+			"highlights": []
+		}
+	],
+	"costDollars": { "total": 0.005 }
+}

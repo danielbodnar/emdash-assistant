@@ -6,3 +6,5 @@
 import options from "virtual:emdash-assistant/client";
 
 export const chatPath: string = options.chatPath;
+/** The injected plugin tool catalog endpoint (admin only). */
+export const pluginToolsPath: string = options.pluginToolsPath;

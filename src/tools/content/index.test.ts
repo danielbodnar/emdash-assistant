@@ -135,6 +135,15 @@ describe("contentTools offers what the role allows", () => {
 });
 
 describe("input validation", () => {
+	test("publishEntry needs the reviewed rev and title", () => {
+		const base = { collection: "posts", id: "01A" };
+		expect(inputSchemas.publishEntry.safeParse(base).success).toBe(false);
+		expect(inputSchemas.publishEntry.safeParse({ ...base, rev: "r" }).success).toBe(false);
+		expect(inputSchemas.publishEntry.safeParse({ ...base, rev: "r", title: "" }).success).toBe(
+			true,
+		);
+	});
+
 	test("draftEntry needs rev with id", () => {
 		expect(
 			inputSchemas.draftEntry.safeParse({ collection: "posts", id: "01A", data: {} }).success,

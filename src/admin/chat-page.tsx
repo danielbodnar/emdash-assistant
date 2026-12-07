@@ -6,6 +6,10 @@
  * Approving or denying records the answer in the chat; once every approval in
  * the last step has an answer, `sendAutomaticallyWhen` sends the next request
  * so the server runs (or skips) the tool.
+ *
+ * Assistant text renders as markdown (markdown/markdown-text.tsx); user text
+ * stays plain. Presets from the status answer appear as a "/" menu in the
+ * composer.
  */
 import { AssistantChatTransport, useChatRuntime } from "@assistant-ui/ai-sdk";
 import {
@@ -19,15 +23,18 @@ import {
 } from "@assistant-ui/react";
 import type { TextMessagePartProps, ToolCallMessagePartProps } from "@assistant-ui/react";
 import { lastAssistantMessageIsCompleteWithApprovalResponses } from "ai";
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { REQUEST_HEADERS, createAdminApi } from "./api.ts";
 import type { ApiResult } from "./api.ts";
 import { chatPath } from "./config.ts";
+import { ApprovalDetailView } from "./approval-detail.tsx";
+import { MarkdownText } from "./markdown/markdown-text.tsx";
+import { PresetMenu } from "./presets/preset-menu.tsx";
 import { statusView } from "./status-view.ts";
 import { textSegments } from "./text.ts";
 import { toolView } from "./tool-view.ts";
-import type { ChatStatus } from "../types.ts";
+import type { ChatStatus, PresetSummary } from "../types.ts";
 // oxlint-disable-next-line import/no-unassigned-import -- a stylesheet, bundled by Vite
 import "./assistant.css";
 
@@ -62,12 +69,18 @@ const ToolCard = (props: ToolCallMessagePartProps) => {
 	const [pending, setPending] = useState<"approve" | "deny" | null>(null);
 	const [failed, setFailed] = useState(false);
 	const titleId = useId();
+	const questionId = useId();
+	const cardRef = useRef<HTMLElement>(null);
 
 	const respond = (approved: boolean) => {
 		setPending(approved ? "approve" : "deny");
 		setFailed(false);
 		props.respondToApproval({ approved }).then(
-			() => setPending(null),
+			() => {
+				setPending(null);
+				// The buttons go away with the question; keep keyboard focus on this card.
+				cardRef.current?.focus();
+			},
 			() => {
 				setPending(null);
 				setFailed(true);
@@ -76,7 +89,13 @@ const ToolCard = (props: ToolCallMessagePartProps) => {
 	};
 
 	return (
-		<section className="eda-tool" data-phase={view.phase} aria-labelledby={titleId}>
+		<section
+			ref={cardRef}
+			tabIndex={-1}
+			className="eda-tool"
+			data-phase={view.phase}
+			aria-labelledby={titleId}
+		>
 			<header className="eda-tool__head">
 				<h3 className="eda-tool__title" id={titleId}>
 					{view.title}
@@ -111,13 +130,17 @@ const ToolCard = (props: ToolCallMessagePartProps) => {
 				</ul>
 			)}
 			{view.question && (
-				<div className="eda-approval" role="group" aria-label="Approval">
-					<p className="eda-approval__question">{view.question}</p>
+				<div className="eda-approval" role="group" aria-labelledby={questionId}>
+					<p className="eda-approval__question" id={questionId}>
+						{view.question}
+					</p>
+					{view.detail && <ApprovalDetailView detail={view.detail} />}
 					<div className="eda-actions">
 						<button
 							type="button"
 							className="eda-button eda-button--primary"
-							disabled={pending !== null}
+							disabled={pending !== null || !view.approvable}
+							aria-describedby={questionId}
 							onClick={() => respond(true)}
 						>
 							{pending === "approve" ? "Approving…" : "Approve"}
@@ -126,6 +149,7 @@ const ToolCard = (props: ToolCallMessagePartProps) => {
 							type="button"
 							className="eda-button"
 							disabled={pending !== null}
+							aria-describedby={questionId}
 							onClick={() => respond(false)}
 						>
 							{pending === "deny" ? "Denying…" : "Deny"}
@@ -152,7 +176,7 @@ const UserMessage = () => (
 const AssistantMessage = () => (
 	<MessagePrimitive.Root className="eda-msg eda-msg--assistant">
 		<span className="eda-visually-hidden">Assistant:</span>
-		<MessagePrimitive.Parts components={{ Text: TextPart, tools: { Override: ToolCard } }} />
+		<MessagePrimitive.Parts components={{ Text: MarkdownText, tools: { Override: ToolCard } }} />
 		<MessagePrimitive.Error>
 			<ErrorPrimitive.Root className="eda-error" role="alert">
 				<ErrorPrimitive.Message />
@@ -161,26 +185,34 @@ const AssistantMessage = () => (
 	</MessagePrimitive.Root>
 );
 
-const Composer = () => {
+const Composer = ({ presets }: { presets: readonly PresetSummary[] }) => {
 	const inputId = useId();
 	const hintId = useId();
+	const input = (
+		<ComposerPrimitive.Input
+			id={inputId}
+			className="eda-input eda-composer__input"
+			placeholder={
+				presets.length > 0
+					? "Ask about your content, or type / for a preset"
+					: "Ask about your content, or ask for a draft"
+			}
+			submitMode="enter"
+			minRows={2}
+			maxRows={12}
+			aria-describedby={hintId}
+		/>
+	);
 	return (
 		<ComposerPrimitive.Root className="eda-composer">
 			<label htmlFor={inputId} className="eda-visually-hidden">
 				Message the assistant
 			</label>
-			<ComposerPrimitive.Input
-				id={inputId}
-				className="eda-input eda-composer__input"
-				placeholder="Ask about your content, or ask for a draft"
-				submitMode="enter"
-				minRows={2}
-				maxRows={12}
-				aria-describedby={hintId}
-			/>
+			{presets.length > 0 ? <PresetMenu presets={presets}>{input}</PresetMenu> : input}
 			<div className="eda-composer__bar">
 				<p className="eda-hint" id={hintId}>
 					Enter sends. Shift+Enter adds a line.
+					{presets.length > 0 && " Type / at the start for a preset."}
 				</p>
 				<AuiIf condition={(s) => !s.thread.isRunning}>
 					<ComposerPrimitive.Send className="eda-button eda-button--primary">
@@ -195,22 +227,24 @@ const Composer = () => {
 	);
 };
 
-const Thread = () => (
+const Thread = ({ presets }: { presets: readonly PresetSummary[] }) => (
 	<ThreadPrimitive.Root className="eda-thread">
 		<ThreadPrimitive.Viewport className="eda-viewport">
-			<ThreadPrimitive.Empty>
+			<AuiIf condition={(s) => s.thread.isEmpty}>
 				<div className="eda-empty">
 					<p>
-						Ask about your site's content, or ask for a draft. Publishing and code changes wait for
-						your approval.
+						Ask about your site's content, or ask for a draft. Publishing, code changes and MCP
+						tools that change things wait for your approval.
 					</p>
 				</div>
-			</ThreadPrimitive.Empty>
+			</AuiIf>
 			<RunningLog>
-				<ThreadPrimitive.Messages components={{ UserMessage, AssistantMessage }} />
+				<ThreadPrimitive.Messages>
+					{({ message }) => (message.role === "user" ? <UserMessage /> : <AssistantMessage />)}
+				</ThreadPrimitive.Messages>
 			</RunningLog>
 		</ThreadPrimitive.Viewport>
-		<Composer />
+		<Composer presets={presets} />
 	</ThreadPrimitive.Root>
 );
 
@@ -224,7 +258,7 @@ const RunningLog = ({ children }: { children: ReactNode }) => {
 	);
 };
 
-const Chat = ({ api: path }: { api: string }) => {
+const Chat = ({ api: path, presets }: { api: string; presets: readonly PresetSummary[] }) => {
 	const transport = useMemo(
 		() =>
 			new AssistantChatTransport({
@@ -240,7 +274,7 @@ const Chat = ({ api: path }: { api: string }) => {
 	});
 	return (
 		<AssistantRuntimeProvider runtime={runtime}>
-			<Thread />
+			<Thread presets={presets} />
 		</AssistantRuntimeProvider>
 	);
 };
@@ -257,11 +291,23 @@ const ChatPage = () => {
 		};
 	}, []);
 	const view = statusView(status);
+	// A new key remounts the chat, which starts an empty conversation.
+	const [conversation, setConversation] = useState(0);
+	const presets = status?.ok ? (status.value.presets ?? []) : [];
 
 	return (
 		<div className="eda-page eda-page--chat">
 			<header className="eda-page__head">
 				<h1 className="eda-page__title">Assistant</h1>
+				{view.kind === "ready" && (
+					<button
+						type="button"
+						className="eda-button"
+						onClick={() => setConversation((n) => n + 1)}
+					>
+						New conversation
+					</button>
+				)}
 			</header>
 			{view.kind === "loading" && (
 				<p className="eda-loading" role="status">
@@ -279,9 +325,16 @@ const ChatPage = () => {
 							</a>
 						</p>
 					)}
+					{view.signInHref && (
+						<p>
+							<a className="eda-button eda-button--primary" href={view.signInHref}>
+								Sign in
+							</a>
+						</p>
+					)}
 				</div>
 			)}
-			{view.kind === "ready" && <Chat api={chatPath} />}
+			{view.kind === "ready" && <Chat key={conversation} api={chatPath} presets={presets} />}
 		</div>
 	);
 };

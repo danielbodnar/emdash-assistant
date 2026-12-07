@@ -14,6 +14,7 @@ import {
 	KEYED_PROVIDERS,
 	ROLE_LEVEL,
 	ROLE_NAMES,
+	DEFAULT_CODE_PATHS,
 	keyInputSchema,
 	providerSettingsSchema,
 } from "../types.ts";
@@ -35,6 +36,8 @@ export interface SettingsFormState {
 	keyStore: KeyStore | null;
 	systemPrompt: string;
 	minRole: RoleName;
+	/** Writable path globs for code proposals, one per line. */
+	codePaths: string;
 }
 
 /** What the form needs from the server besides the saved settings. */
@@ -135,6 +138,7 @@ export const formFromView = (view: SettingsView): SettingsFormState => {
 			keyStore: null,
 			systemPrompt: "",
 			minRole: higherRole(DEFAULT_MIN_ROLE, view.minRoleFloor),
+			codePaths: DEFAULT_CODE_PATHS.join("\n"),
 		};
 	}
 	return {
@@ -145,6 +149,7 @@ export const formFromView = (view: SettingsView): SettingsFormState => {
 		keyStore: s.keyStore,
 		systemPrompt: s.systemPrompt,
 		minRole: higherRole(s.minRole, view.minRoleFloor),
+		codePaths: (s.codePaths ?? DEFAULT_CODE_PATHS).join("\n"),
 	};
 };
 
@@ -173,6 +178,8 @@ const FIELD_MESSAGES: Partial<Record<SettingsField, string>> = {
 	gateway: "Use lowercase letters, digits and dashes.",
 	baseURL: "Enter an https:// URL.",
 	systemPrompt: "Keep the instructions under 8,000 characters.",
+	codePaths:
+		"Put one pattern per line, from the repository root, using letters, digits, . _ - / and *.",
 };
 
 const SETTINGS_FIELDS: readonly SettingsField[] = [
@@ -183,6 +190,7 @@ const SETTINGS_FIELDS: readonly SettingsField[] = [
 	"keyStore",
 	"systemPrompt",
 	"minRole",
+	"codePaths",
 ];
 
 const isSettingsField = (key: PropertyKey | undefined): key is SettingsField =>
@@ -201,6 +209,7 @@ export const firstErrorField = (
 		"key",
 		"minRole",
 		"systemPrompt",
+		"codePaths",
 	];
 	return order.find((field) => errors[field] !== undefined) ?? null;
 };
@@ -222,6 +231,9 @@ export const toSettings = (form: SettingsFormState, context: FormContext): FormR
 		...(keyStore === null ? {} : { keyStore }),
 		systemPrompt: form.systemPrompt,
 		minRole: form.minRole,
+		...(sameLines(codePathLines(form.codePaths), DEFAULT_CODE_PATHS)
+			? {}
+			: { codePaths: codePathLines(form.codePaths) }),
 	};
 	const errors: FieldErrors = {};
 	if (usesBaseURL(form.provider) && baseURL === "") {
@@ -259,9 +271,20 @@ export const toSettings = (form: SettingsFormState, context: FormContext): FormR
 			...(keyStore === null ? {} : { keyStore }),
 			systemPrompt: data.systemPrompt,
 			minRole: data.minRole,
+			...(data.codePaths === undefined ? {} : { codePaths: data.codePaths }),
 		},
 	};
 };
+
+const sameLines = (a: readonly string[], b: readonly string[]): boolean =>
+	a.length === b.length && a.every((line, i) => line === b[i]);
+
+/** Pure: the non-empty, trimmed lines of the writable paths field. */
+export const codePathLines = (text: string): string[] =>
+	text
+		.split("\n")
+		.map((line) => line.trim())
+		.filter((line) => line !== "");
 
 /** Validates a key before it's sent. Returns an error message or null. */
 export const keyError = (key: string): string | null =>

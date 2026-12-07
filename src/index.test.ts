@@ -14,8 +14,8 @@ describe("emdashAssistant", () => {
 			entrypoint: "emdash-assistant/plugin",
 			format: "native",
 			adminEntry: "emdash-assistant/admin",
-			capabilities: ["network:request"],
-			allowedHosts: ["api.cloudflare.com"],
+			capabilities: ["network:request:unrestricted", "network:request"],
+			allowedHosts: [],
 		});
 		expect(plugin.options).toEqual(resolveOptions({ chatPath: "/ai/chat" }));
 		expect(integration.name).toBe(PLUGIN_ID);
@@ -42,7 +42,15 @@ describe("package metadata", () => {
 
 	test("package exports cover every entry EmDash and Astro load", () => {
 		expect(Object.keys(pkg.exports).toSorted()).toEqual(
-			[".", "./admin", "./endpoint", "./integration", "./plugin", "./types"].toSorted(),
+			[
+				".",
+				"./admin",
+				"./endpoint",
+				"./integration",
+				"./plugin",
+				"./plugin-tools-endpoint",
+				"./types",
+			].toSorted(),
 		);
 	});
 

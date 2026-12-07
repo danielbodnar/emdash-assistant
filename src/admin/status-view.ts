@@ -2,16 +2,25 @@
  * What the chat page shows before the thread: loading, ready, or a reason the
  * assistant can't run, with a link to the settings page when the user can fix it.
  */
-import { pluginPageHref } from "./api.ts";
+import { ADMIN_BASE, pluginPageHref } from "./api.ts";
 import type { ApiResult } from "./api.ts";
 import type { ChatStatus } from "../types.ts";
 
 export type StatusView =
 	| { kind: "loading" }
 	| { kind: "ready" }
-	| { kind: "blocked"; title: string; body: string; settingsHref: string | null };
+	| {
+			kind: "blocked";
+			title: string;
+			body: string;
+			/** Only for reasons an admin can fix; the server sends a reason to admins only. */
+			settingsHref: string | null;
+			/** EmDash's sign-in page, when the session has ended. */
+			signInHref?: string;
+	  };
 
 export const SETTINGS_PAGE = "/settings";
+export const SIGN_IN_HREF = `${ADMIN_BASE}/login`;
 
 export const statusView = (result: ApiResult<ChatStatus> | null): StatusView => {
 	if (result === null) return { kind: "loading" };
@@ -22,6 +31,7 @@ export const statusView = (result: ApiResult<ChatStatus> | null): StatusView => 
 				title: "Sign in again",
 				body: "Your session has ended.",
 				settingsHref: null,
+				signInHref: SIGN_IN_HREF,
 			};
 		}
 		if (result.status === 403) {

@@ -13,18 +13,37 @@
 	--eda-line: var(--color-kumo-line, color-mix(in oklab, CanvasText 18%, Canvas));
 	--eda-hairline: var(--color-kumo-hairline, color-mix(in oklab, CanvasText 10%, Canvas));
 	--eda-text: var(--text-color-kumo-default, CanvasText);
-	--eda-text-subtle: var(--text-color-kumo-subtle, color-mix(in oklab, CanvasText 65%, Canvas));
 	--eda-text-strong: var(--text-color-kumo-strong, CanvasText);
+	/*
+	 * Kumo's subtle text is under 4.5:1 on its recessed and tint surfaces in
+	 * light mode. Mixing in some of the strong text colour lifts the contrast
+	 * in both modes, since that colour is dark in light mode and light in dark.
+	 */
+	--eda-text-subtle: color-mix(
+		in oklab,
+		var(--text-color-kumo-subtle, color-mix(in oklab, CanvasText 65%, Canvas)) 80%,
+		var(--eda-text-strong)
+	);
 	--eda-link: var(--text-color-kumo-link, LinkText);
 	--eda-brand: var(--color-kumo-brand, Highlight);
 	--eda-brand-hover: var(--color-kumo-brand-hover, var(--eda-brand));
-	--eda-on-brand: var(--text-color-kumo-inverse, HighlightText);
+	/*
+	 * Kumo's brand is a mid blue in both modes and its primary buttons use
+	 * white text. kumo-inverse turns near-black in dark mode, which fails
+	 * contrast on that blue.
+	 */
+	--eda-on-brand: white;
 	--eda-focus: var(--color-kumo-focus, Highlight);
 	--eda-danger: var(--text-color-kumo-danger, CanvasText);
 	--eda-danger-tint: var(--color-kumo-danger-tint, var(--eda-tint));
 	--eda-success: var(--text-color-kumo-success, CanvasText);
 	--eda-success-tint: var(--color-kumo-success-tint, var(--eda-tint));
-	--eda-warning: var(--text-color-kumo-warning, CanvasText);
+	/* Kumo's light-mode warning text is near 3:1 on white; the same mix fixes it. */
+	--eda-warning: color-mix(
+		in oklab,
+		var(--text-color-kumo-warning, CanvasText) 65%,
+		var(--eda-text-strong)
+	);
 	--eda-warning-tint: var(--color-kumo-warning-tint, var(--eda-tint));
 	--eda-info: var(--text-color-kumo-info, CanvasText);
 	--eda-info-tint: var(--color-kumo-info-tint, var(--eda-tint));
@@ -345,6 +364,76 @@
 .eda-approval__question {
 	margin: 0;
 	font-weight: var(--font-weight-medium, 500);
+}
+
+.eda-approval__entry {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+	gap: 0.5rem 1rem;
+	margin: 0;
+}
+
+.eda-approval__entry dt {
+	color: var(--eda-text-subtle);
+	font-size: 0.875em;
+}
+
+.eda-approval__entry dd {
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+
+.eda-approval__code {
+	display: grid;
+	gap: 0.5rem;
+	min-inline-size: 0;
+}
+
+.eda-approval__notice {
+	margin: 0;
+	padding: 0.5rem 0.75rem;
+	border-radius: var(--eda-radius-sm);
+	background: var(--eda-warning-tint);
+	color: var(--eda-warning);
+}
+
+.eda-approval__heading,
+.eda-approval__body,
+.eda-approval__path {
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+
+.eda-approval__body {
+	white-space: pre-wrap;
+}
+
+.eda-approval__files {
+	display: grid;
+	gap: 0.75rem;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.eda-approval__file {
+	display: grid;
+	gap: 0.25rem;
+	min-inline-size: 0;
+}
+
+/* The whole file stays reachable: it scrolls inside its box, nothing is cut. */
+.eda-approval__content {
+	margin: 0;
+	padding: 0.75rem;
+	max-block-size: 24rem;
+	overflow: auto;
+	border: 1px solid var(--eda-hairline);
+	border-radius: var(--eda-radius-sm);
+	background: var(--eda-recessed);
+	font-family: var(--font-mono, ui-monospace, monospace);
+	font-size: 0.875em;
+	white-space: pre;
 }
 
 /* Composer */

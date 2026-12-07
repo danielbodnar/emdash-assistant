@@ -1,0 +1,78 @@
+/*
+ * Skills section. Colours come from the --eda-* tokens on .eda-page, which
+ * follow the admin's light and dark modes. Layout is fluid: the editor and
+ * the import form share a row while both fit, and cards fill the width with
+ * as many columns as fit (.eda-list).
+ */
+
+.eda-skills__forms {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 28rem), 1fr));
+	gap: var(--eda-gap);
+	align-items: start;
+}
+
+.eda-skills__form {
+	display: grid;
+	gap: var(--eda-gap);
+}
+
+.eda-skills__subtitle {
+	margin: 0;
+	font-size: 1rem;
+	font-weight: var(--font-weight-semibold, 600);
+	color: var(--eda-text-strong);
+}
+
+.eda-skills__head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 0.25rem 0.75rem;
+}
+
+.eda-skills__name {
+	font-family: var(--font-mono, ui-monospace, monospace);
+}
+
+.eda-skills__description {
+	margin: 0;
+}
+
+.eda-skills__meta {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+	gap: 0.5rem var(--eda-gap);
+	margin: 0;
+	font-size: 0.875rem;
+}
+
+.eda-skills__meta dt {
+	color: var(--eda-text-subtle);
+}
+
+.eda-skills__meta dd {
+	margin: 0;
+}
+
+.eda-skills__files {
+	font-size: 0.875rem;
+}
+
+.eda-skills__files summary {
+	cursor: pointer;
+	color: var(--eda-text-subtle);
+}
+
+.eda-skills__files ul {
+	display: grid;
+	gap: 0.25rem;
+	margin: 0.5rem 0 0;
+	padding-inline-start: 1.25rem;
+}
+
+.eda-skills__files code {
+	font-family: var(--font-mono, ui-monospace, monospace);
+	overflow-wrap: anywhere;
+}

@@ -5,8 +5,9 @@
  *
  * While a gated call waits for approval, the view carries its full input
  * (`detail`): every file path and its contents for a code change, and a link
- * to the entry for publish and unpublish. A gated call whose input can't be
- * shown in full can't be approved here.
+ * to the entry for publish and unpublish, and the whole input as JSON for an
+ * MCP or plugin tool. A gated call whose input can't be shown in full can't
+ * be approved here.
  */
 import { ADMIN_BASE } from "./api.ts";
 import { APPROVAL_REQUIRED, TOOL_NAMES } from "../types.ts";
@@ -83,7 +84,23 @@ export type ApprovalDetail =
 			/** What happens as soon as the call runs, before anyone merges. */
 			notice: string;
 	  }
-	| { kind: "entry"; collection: string; id: string };
+	| {
+			kind: "entry";
+			collection: string;
+			id: string;
+			/** The title the call names; publish refuses when it doesn't match the entry. */
+			title: string | null;
+			/** The revision being published; publish refuses any other. Null for unpublish. */
+			rev: string | null;
+	  }
+	| {
+			/** An MCP or plugin tool: its whole input, as formatted JSON. */
+			kind: "input";
+			json: string;
+	  };
+
+/** Longest input, as formatted JSON, an approval card shows. Larger calls can't be approved. */
+export const MAX_INPUT_DETAIL_CHARS = 20_000;
 
 export const CODE_CHANGE_NOTICE =
 	"Approving pushes a new branch. That can start CI and a preview build and deploy straight away, " +
@@ -186,19 +203,37 @@ const MAX_LINKS = 8;
 const MAX_DEPTH = 3;
 const MAX_LABEL = 80;
 
-const linkFrom = (value: Record<string, unknown>): ToolLink | null => {
-	const adminUrl = str(value["adminUrl"]);
+/** Pure: whether `href` is an origin-relative path inside the admin. */
+export const isAdminPath = (href: string): boolean => {
+	const target = safeHref(href);
+	return (
+		target !== null &&
+		!target.external &&
+		(target.href === ADMIN_BASE || target.href.startsWith(`${ADMIN_BASE}/`))
+	);
+};
+
+/**
+ * One link from a result object. `builtIn` is false for MCP, plugin and web
+ * tools, whose results anyone outside the site can shape: their `adminUrl` is
+ * ignored, only absolute links count, and each is labelled with its host, so
+ * a result can't dress a link up as an admin page.
+ */
+const linkFrom = (value: Record<string, unknown>, builtIn: boolean): ToolLink | null => {
+	const adminUrl = builtIn ? str(value["adminUrl"]) : null;
 	if (adminUrl) {
-		const target = safeHref(adminUrl);
-		if (!target) return null;
+		if (!isAdminPath(adminUrl)) return null;
 		const label =
 			str(value["title"]) ?? str(value["slug"]) ?? str(value["id"]) ?? "Open in the admin";
-		return { label: truncate(label, MAX_LABEL), ...target };
+		return { label: truncate(label, MAX_LABEL), href: adminUrl, external: false };
 	}
 	const url = str(value["url"]) ?? str(value["htmlUrl"]) ?? str(value["html_url"]);
 	if (url) {
 		const target = safeHref(url);
 		if (!target) return null;
+		if (!builtIn) {
+			return target.external ? { label: new URL(target.href).host, ...target } : null;
+		}
 		const number = value["number"];
 		const label =
 			typeof number === "number"
@@ -209,8 +244,12 @@ const linkFrom = (value: Record<string, unknown>): ToolLink | null => {
 	return null;
 };
 
-/** Links to entries (`adminUrl`) and pull requests (`url`) anywhere near the top of a result. */
-export const extractLinks = (result: unknown): readonly ToolLink[] => {
+/**
+ * Links to entries (`adminUrl`) and pull requests (`url`) anywhere near the
+ * top of a result. `builtIn` says whether the result came from one of the
+ * assistant's own tools.
+ */
+export const extractLinks = (result: unknown, builtIn = true): readonly ToolLink[] => {
 	const links: ToolLink[] = [];
 	const seen = new Set<string>();
 	const visit = (value: unknown, depth: number): void => {
@@ -220,7 +259,7 @@ export const extractLinks = (result: unknown): readonly ToolLink[] => {
 			return;
 		}
 		if (!isRecord(value)) return;
-		const link = linkFrom(value);
+		const link = linkFrom(value, builtIn);
 		if (link && !seen.has(link.href)) {
 			seen.add(link.href);
 			links.push(link);
@@ -277,19 +316,41 @@ export const proposalDetail = (args: unknown): Extract<ApprovalDetail, { kind: "
 	return { kind: "code", title: args["title"], body, files, notice: CODE_CHANGE_NOTICE };
 };
 
-const entryDetail = (args: unknown): Extract<ApprovalDetail, { kind: "entry" }> | null => {
+export const entryDetail = (args: unknown): Extract<ApprovalDetail, { kind: "entry" }> | null => {
 	if (!isRecord(args)) return null;
 	const collection = str(args["collection"]);
 	const id = str(args["id"]);
-	return collection && id ? { kind: "entry", collection, id } : null;
+	if (!collection || !id) return null;
+	return {
+		kind: "entry",
+		collection,
+		id,
+		title: typeof args["title"] === "string" ? args["title"] : null,
+		rev: str(args["rev"]),
+	};
 };
 
 /** Admin edit link for an entry: /content/$collection/$id. */
 export const entryEditLink = (collection: string, id: string): ToolLink | null => {
-	const target = safeHref(
+	const href = safeHref(
 		`${ADMIN_BASE}/content/${encodeURIComponent(collection)}/${encodeURIComponent(id)}`,
 	);
-	return target ? { label: "Open the entry", ...target, external: false } : null;
+	return href ? { label: "Open the entry", ...href, external: false } : null;
+};
+
+/**
+ * The whole input of an MCP or plugin call as formatted JSON, or null when it
+ * can't be serialized or is longer than MAX_INPUT_DETAIL_CHARS.
+ */
+export const inputDetail = (args: unknown): Extract<ApprovalDetail, { kind: "input" }> | null => {
+	let json: string | undefined;
+	try {
+		json = JSON.stringify(args ?? {}, null, 2);
+	} catch {
+		return null;
+	}
+	if (json === undefined || json.length > MAX_INPUT_DETAIL_CHARS) return null;
+	return { kind: "input", json };
 };
 
 export const approvalDetail = (toolName: string, args: unknown): ApprovalDetail | null => {
@@ -300,14 +361,23 @@ export const approvalDetail = (toolName: string, args: unknown): ApprovalDetail 
 		case "unpublishEntry":
 			return entryDetail(args);
 		default:
-			return null;
+			return isToolName(toolName) ? null : inputDetail(args);
 	}
 };
 
 export const approvalQuestion = (toolName: string, args: unknown): string => {
 	switch (toolName) {
-		case "publishEntry":
+		case "publishEntry": {
+			const detail = entryDetail(args);
+			if (detail?.rev && detail.title !== null) {
+				const name =
+					detail.title.trim() === ""
+						? `"${truncate(detail.id, 60)}"`
+						: `"${truncate(detail.title, 80)}"`;
+				return `Publish ${name} in ${detail.collection}, revision ${truncate(detail.rev, 40)}, to the live site?`;
+			}
 			return `Publish ${target(args)} to the live site?`;
+		}
 		case "unpublishEntry":
 			return `Take ${target(args)} off the live site?`;
 		case "proposeCodeChange": {
@@ -325,11 +395,23 @@ const UNSHOWABLE =
 
 export const toolView = (part: ToolPartInput): ToolView => {
 	const phase = toolPhase(part);
-	const gated = isToolName(part.toolName) && APPROVAL_REQUIRED.has(part.toolName);
+	const builtIn = isToolName(part.toolName);
+	// Built-in tools are gated by name. Any other tool that asks for approval
+	// (MCP or plugin) is gated by the endpoint, and the request shows it.
+	const gated = builtIn
+		? APPROVAL_REQUIRED.has(part.toolName as ToolName)
+		: part.approval !== undefined;
 	const awaiting = phase === "awaiting-approval";
 	const detail = awaiting && gated ? approvalDetail(part.toolName, part.args) : null;
-	// A code change is approvable only when every path and its contents can be shown.
-	const approvable = !(awaiting && part.toolName === "proposeCodeChange" && detail === null);
+	// A code change is approvable only when every path and its contents can be shown;
+	// a publish only when it names the revision and title the user is approving;
+	// an MCP or plugin call only when its whole input can be shown.
+	const unshowable =
+		(part.toolName === "proposeCodeChange" && detail === null) ||
+		(part.toolName === "publishEntry" &&
+			(detail?.kind !== "entry" || detail.rev === null || detail.title === null)) ||
+		(!builtIn && detail === null);
+	const approvable = !(awaiting && unshowable);
 	const entryLink = detail?.kind === "entry" ? entryEditLink(detail.collection, detail.id) : null;
 	const message = (() => {
 		if (phase === "denied") {
@@ -345,7 +427,7 @@ export const toolView = (part: ToolPartInput): ToolView => {
 		return null;
 	})();
 	const links = (() => {
-		if (phase === "done") return extractLinks(part.result);
+		if (phase === "done") return extractLinks(part.result, builtIn);
 		return entryLink ? [entryLink] : [];
 	})();
 	return {
@@ -354,8 +436,8 @@ export const toolView = (part: ToolPartInput): ToolView => {
 		phase,
 		statusLabel: STATUS_LABELS[phase],
 		gated,
-		// The code detail shows the whole input, so the summary would only repeat it.
-		args: detail?.kind === "code" ? [] : summarizeArgs(part.args),
+		// The code and input details show the whole input, so the summary would only repeat it.
+		args: detail?.kind === "code" || detail?.kind === "input" ? [] : summarizeArgs(part.args),
 		links,
 		message,
 		question: awaiting ? approvalQuestion(part.toolName, part.args) : null,

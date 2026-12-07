@@ -6,16 +6,22 @@ describe("textSegments", () => {
 		expect(textSegments("Hello there.")).toEqual([{ kind: "text", text: "Hello there." }]);
 	});
 
-	test("markdown links to admin paths become internal links", () => {
-		expect(textSegments("Saved [the draft](/_emdash/admin/content/posts/1).")).toEqual([
-			{ kind: "text", text: "Saved " },
+	test("markdown links stay as typed, so a label can't hide its target", () => {
+		expect(textSegments("Open [the admin](/_emdash/admin/x) or [docs](javascript:void0)")).toEqual([
+			{ kind: "text", text: "Open [the admin](/_emdash/admin/x) or [docs](javascript:void0)" },
+		]);
+	});
+
+	test("a markdown link's URL is linked as itself, not under its label", () => {
+		expect(textSegments("[Your bank](https://phish.example/login)")).toEqual([
+			{ kind: "text", text: "[Your bank](" },
 			{
 				kind: "link",
-				text: "the draft",
-				href: "/_emdash/admin/content/posts/1",
-				external: false,
+				text: "https://phish.example/login",
+				href: "https://phish.example/login",
+				external: true,
 			},
-			{ kind: "text", text: "." },
+			{ kind: "text", text: ")" },
 		]);
 	});
 
@@ -32,9 +38,16 @@ describe("textSegments", () => {
 		]);
 	});
 
-	test("unsafe markdown links keep their label as text", () => {
-		expect(textSegments("Click [here](javascript:void0) now")).toEqual([
-			{ kind: "text", text: "Click here now" },
+	test("html stays text", () => {
+		expect(textSegments('<img src="https://x.example/a.png">')).toEqual([
+			{ kind: "text", text: '<img src="' },
+			{
+				kind: "link",
+				text: "https://x.example/a.png",
+				href: "https://x.example/a.png",
+				external: true,
+			},
+			{ kind: "text", text: '">' },
 		]);
 	});
 

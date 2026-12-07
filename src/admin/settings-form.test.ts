@@ -13,7 +13,7 @@ import {
 	toSettings,
 } from "./settings-form.ts";
 import type { FormContext, SettingsFormState } from "./settings-form.ts";
-import type { SettingsView } from "../types.ts";
+import { DEFAULT_CODE_PATHS, type SettingsView } from "../types.ts";
 
 const withCloudflare: FormContext = { cloudflareConfigured: true, minRoleFloor: "editor" };
 const withoutCloudflare: FormContext = { cloudflareConfigured: false, minRoleFloor: "editor" };
@@ -34,6 +34,7 @@ const form = (patch: Partial<SettingsFormState> = {}): SettingsFormState => ({
 	keyStore: null,
 	systemPrompt: "",
 	minRole: "editor",
+	codePaths: DEFAULT_CODE_PATHS.join("\n"),
 	...patch,
 });
 
@@ -69,7 +70,23 @@ describe("formFromView", () => {
 			keyStore: "settings",
 			systemPrompt: "Be brief.",
 			minRole: "admin",
+			codePaths: "src/**\nseed/**\npublic/**",
 		});
+	});
+
+	test("saved writable paths fill the field one per line", () => {
+		const f = formFromView({
+			...emptyView,
+			settings: {
+				provider: "openai",
+				model: "m",
+				keyStore: "settings",
+				systemPrompt: "",
+				minRole: "editor",
+				codePaths: ["src/components/**", "docs/*.md"],
+			},
+		});
+		expect(f.codePaths).toBe("src/components/**\ndocs/*.md");
 	});
 
 	test("the form state never has a key field", () => {
@@ -248,5 +265,29 @@ describe("describeKeyStatus", () => {
 			store: null,
 			updatedAt: null,
 		});
+	});
+});
+
+describe("writable paths", () => {
+	test("the defaults aren't stored, so the package default applies", () => {
+		const result = toSettings(form(), withoutCloudflare);
+		expect(result.ok && "codePaths" in result.value).toBe(false);
+	});
+
+	test("custom lines are trimmed, blank lines dropped, and sent", () => {
+		const result = toSettings(form({ codePaths: " src/** \n\n docs/** \n" }), withoutCloudflare);
+		expect(result.ok && result.value.codePaths).toEqual(["src/**", "docs/**"]);
+	});
+
+	test("a pattern with odd characters or leaving the repo is refused on its field", () => {
+		for (const codePaths of ["src/**\n../x", "/etc/**", "src/$(x)"]) {
+			const result = toSettings(form({ codePaths }), withoutCloudflare);
+			expect(!result.ok && result.errors.codePaths).toContain("one pattern per line");
+		}
+	});
+
+	test("an empty field allows no paths", () => {
+		const result = toSettings(form({ codePaths: "" }), withoutCloudflare);
+		expect(result.ok && result.value.codePaths).toEqual([]);
 	});
 });

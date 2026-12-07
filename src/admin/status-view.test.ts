@@ -26,6 +26,16 @@ describe("statusView", () => {
 		expect(view).toMatchObject({ kind: "blocked", settingsHref: null });
 	});
 
+	test("401 links to EmDash's sign-in page, not settings", () => {
+		const view = statusView({ ok: false, status: 401, message: "x" });
+		expect(view).toMatchObject({
+			kind: "blocked",
+			title: "Sign in again",
+			settingsHref: null,
+			signInHref: "/_emdash/admin/login",
+		});
+	});
+
 	test("403 says the role can't use it", () => {
 		const view = statusView({ ok: false, status: 403, message: "x" });
 		expect(view).toMatchObject({

@@ -1,0 +1,41 @@
+{
+	"type": "search",
+	"query": { "original": "emdash cms plugins", "more_results_available": true },
+	"mixed": { "type": "mixed", "main": [{ "type": "web", "index": 0, "all": false }] },
+	"web": {
+		"type": "search",
+		"family_friendly": true,
+		"results": [
+			{
+				"type": "search_result",
+				"title": "Plugins &amp; extensions | <strong>EmDash</strong> docs",
+				"url": "https://docs.example.org/plugins/",
+				"is_source_local": false,
+				"is_source_both": false,
+				"description": "Build <strong>plugins</strong> for <strong>EmDash</strong>: hooks, storage, admin pages and API routes.",
+				"page_age": "2026-11-02T00:00:00",
+				"profile": { "name": "Example docs", "url": "https://docs.example.org" },
+				"language": "en",
+				"family_friendly": true
+			},
+			{
+				"type": "search_result",
+				"title": "Internal address",
+				"url": "http://10.0.0.1/admin",
+				"description": "A result with an IP address is skipped."
+			},
+			{
+				"type": "search_result",
+				"title": "Writing a native plugin",
+				"url": "https://blog.example.net/native-plugin",
+				"description": "A walkthrough of a native plugin with a React admin page."
+			},
+			{
+				"type": "search_result",
+				"title": "Third result",
+				"url": "https://third.example.com/",
+				"description": "Kept only when the cap allows three."
+			}
+		]
+	}
+}

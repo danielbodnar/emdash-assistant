@@ -9,6 +9,7 @@
  */
 import { type ToolSet, tool } from "ai";
 import { z } from "zod";
+import { DEFAULT_CODE_PATHS, writablePath } from "../../github/path-policy.ts";
 import { byteLength, isProtectedPath, normalizeRepoPath } from "../../github/paths.ts";
 import {
 	type GitHubPort,
@@ -17,7 +18,7 @@ import {
 	isPortError,
 	portError,
 } from "../../types.ts";
-import { type ProposedFile, proposalBranchName } from "./branch.ts";
+import { BRANCH_PREFIX, type ProposedFile, proposalBranchName } from "./branch.ts";
 
 export { codeProposalsEnabled } from "./available.ts";
 export { proposalBranchName } from "./branch.ts";
@@ -56,8 +57,14 @@ const requirePath = (path: string): string => {
 	return normalized;
 };
 
-/** Validates and normalizes proposed files. Pure; throws PortErrors. */
-export const checkProposal = (files: readonly ProposedFile[]): ProposedFile[] => {
+/**
+ * Validates and normalizes proposed files against the writable paths. The
+ * denylist in path-policy.ts always wins. Pure; throws PortErrors.
+ */
+export const checkProposal = (
+	files: readonly ProposedFile[],
+	allowed: readonly string[] = DEFAULT_CODE_PATHS,
+): ProposedFile[] => {
 	if (files.length === 0) throw portError("invalid", "A proposal needs at least one file.");
 	if (files.length > PROPOSAL_LIMITS.maxFiles) {
 		throw portError("invalid", `A proposal may change at most ${PROPOSAL_LIMITS.maxFiles} files.`);
@@ -74,6 +81,8 @@ export const checkProposal = (files: readonly ProposedFile[]): ProposedFile[] =>
 				`${file.path} is a CI workflow file. Proposals can't change those.`,
 			);
 		}
+		const verdict = writablePath(file.path, allowed);
+		if (!verdict.ok) throw portError("forbidden", verdict.reason);
 		const bytes = byteLength(file.content);
 		if (bytes > PROPOSAL_LIMITS.maxFileBytes)
 			throw portError("invalid", `${file.path} is too large.`);
@@ -103,6 +112,56 @@ export const pullRequestBody = (
 
 const baseOf = async (github: GitHubPort, options: GitHubToolOptions): Promise<string> =>
 	options.baseBranch ?? (await github.defaultBranch());
+
+/** Whether the branch's files already hold exactly the proposed contents. */
+const branchHolds = async (
+	github: GitHubPort,
+	branch: string,
+	files: readonly ProposedFile[],
+): Promise<boolean> => {
+	for (const file of files) {
+		const found = await github.readFile(file.path, branch).catch(() => null);
+		if (found?.content !== file.content) return false;
+	}
+	return true;
+};
+
+/**
+ * Creates the proposal branch, or picks up one an earlier attempt left behind.
+ * The branch name hashes the files, so an existing branch is this proposal:
+ * - with an open pull request, it was proposed already (conflict);
+ * - with no commits past the base, the commit failed: commit again;
+ * - with commits holding exactly these files, opening the pull request failed: open it;
+ * - with anything else on it, it's someone's work: conflict, nothing touched.
+ */
+export const nextStep = async (
+	github: GitHubPort,
+	branch: string,
+	base: string,
+	files: readonly ProposedFile[],
+): Promise<"commit" | "open"> => {
+	const created = await github.createBranch(branch, base).then(
+		() => true,
+		(error: unknown) => {
+			if (isPortError(error) && error.code === "conflict") return false;
+			throw error;
+		},
+	);
+	if (created) return "commit";
+	const pull = await github.findPullRequest(branch);
+	if (pull !== null) {
+		throw portError(
+			"conflict",
+			`These exact changes were proposed before on ${branch}, in pull request #${pull.number}: ${pull.url}`,
+		);
+	}
+	if ((await github.commitsAhead(branch, base)) === 0) return "commit";
+	if (await branchHolds(github, branch, files)) return "open";
+	throw portError(
+		"conflict",
+		`Branch ${branch} already exists with other changes on it. Delete the branch or change the proposal.`,
+	);
+};
 
 const listInput = z.object({
 	path: z
@@ -185,23 +244,13 @@ export const githubTools = (ctx: ToolContext, options: GitHubToolOptions = {}): 
 			inputSchema: proposeInput,
 			execute: ({ title, body, files }) =>
 				safely(async () => {
-					const checked = checkProposal(files);
+					const checked = checkProposal(files, ctx.codePaths ?? DEFAULT_CODE_PATHS);
 					const base = await baseOf(github, options);
 					const branch = proposalBranchName(title, checked);
-					if (branch === base)
+					if (branch === base || !branch.startsWith(BRANCH_PREFIX))
 						throw portError("forbidden", "Won't propose changes on the base branch.");
-					try {
-						await github.createBranch(branch, base);
-					} catch (error) {
-						if (isPortError(error) && error.code === "conflict") {
-							throw portError(
-								"conflict",
-								`Branch ${branch} already exists, so these exact changes were proposed before. Check its pull request.`,
-							);
-						}
-						throw error;
-					}
-					await github.commitFiles(branch, title, checked);
+					const next = await nextStep(github, branch, base, checked);
+					if (next === "commit") await github.commitFiles(branch, title, checked);
 					const paths = checked.map((f) => f.path);
 					const pull = await github.openPullRequest({
 						branch,

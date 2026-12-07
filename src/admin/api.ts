@@ -8,6 +8,7 @@
  */
 import { z } from "zod";
 import {
+	EXTENSION_LIMITS,
 	KEY_ROUTE,
 	KEY_STORES,
 	PLUGIN_ID,
@@ -47,14 +48,26 @@ const settingsViewSchema = z.object({
 	keyError: z.string().max(300).optional(),
 });
 
-const chatStatusSchema = z
+const presetSummarySchema = z.object({
+	command: z.string().max(64),
+	label: z.string().max(200),
+	description: z.string().max(2000),
+	prompt: z.string().max(EXTENSION_LIMITS.presetPromptChars),
+	skills: z.array(z.string().max(128)).max(100),
+	tools: z.array(z.string().max(128)).max(100),
+});
+
+export const chatStatusSchema = z
 	.object({
 		configured: z.boolean(),
 		reason: z.enum(["no-settings", "no-key", "no-binding"]).optional(),
+		presets: z.array(presetSummarySchema).max(EXTENSION_LIMITS.presets).optional(),
 	})
-	.transform(({ configured, reason }): ChatStatus =>
-		reason ? { configured, reason } : { configured },
-	);
+	.transform(({ configured, reason, presets }): ChatStatus => ({
+		configured,
+		...(reason ? { reason } : {}),
+		...(presets ? { presets } : {}),
+	}));
 
 const envelopeSchema = z.union([
 	z.object({ success: z.literal(true), data: z.unknown() }),
@@ -103,7 +116,7 @@ export const readBody = (status: number, body: unknown): ApiResult<unknown> => {
 	return { ok: false, status, message: statusMessage(status) };
 };
 
-const parseWith = <T>(schema: z.ZodType<T>, result: ApiResult<unknown>): ApiResult<T> => {
+export const parseWith = <T>(schema: z.ZodType<T>, result: ApiResult<unknown>): ApiResult<T> => {
 	if (!result.ok) return result;
 	const parsed = schema.safeParse(result.value);
 	return parsed.success
@@ -111,7 +124,7 @@ const parseWith = <T>(schema: z.ZodType<T>, result: ApiResult<unknown>): ApiResu
 		: { ok: false, status: 502, message: "The server sent an unexpected answer." };
 };
 
-const request = async (
+export const requestJson = async (
 	fetchImpl: Fetch,
 	url: string,
 	init: { method: "GET" | "POST"; body?: unknown },
@@ -146,18 +159,21 @@ export const createAdminApi = (
 	getSettings: async () =>
 		parseWith(
 			settingsViewSchema,
-			await request(fetchImpl, pluginRoutePath(SETTINGS_ROUTE), { method: "GET" }),
+			await requestJson(fetchImpl, pluginRoutePath(SETTINGS_ROUTE), { method: "GET" }),
 		),
 	saveSettings: async (input) =>
 		parseWith(
 			settingsViewSchema,
-			await request(fetchImpl, pluginRoutePath(SETTINGS_ROUTE), { method: "POST", body: input }),
+			await requestJson(fetchImpl, pluginRoutePath(SETTINGS_ROUTE), {
+				method: "POST",
+				body: input,
+			}),
 		),
 	saveKey: async (key) =>
 		parseWith(
 			keyStatusSchema,
-			await request(fetchImpl, pluginRoutePath(KEY_ROUTE), { method: "POST", body: { key } }),
+			await requestJson(fetchImpl, pluginRoutePath(KEY_ROUTE), { method: "POST", body: { key } }),
 		),
 	chatStatus: async (chatPath) =>
-		parseWith(chatStatusSchema, await request(fetchImpl, chatPath, { method: "GET" })),
+		parseWith(chatStatusSchema, await requestJson(fetchImpl, chatPath, { method: "GET" })),
 });

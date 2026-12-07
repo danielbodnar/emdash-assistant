@@ -16,3 +16,4 @@ Plan through OpenSpec: changes live in `openspec/changes/`, and finished ones ar
 ## Changes
 
 - proposed 2026-12-06 — `openspec/changes/add-admin-assistant` — admin chat, provider settings with Secrets Store or encrypted keys, content tools with approval, code changes as pull requests.
+- in progress 2026-12-06 — `openspec/changes/add-assistant-extensions` — MCP servers, skills, presets, bundles, plugin tools and web search configured in the admin, and markdown in chat replies. Contract, URL policy and stubs done; features not built.

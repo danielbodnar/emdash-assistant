@@ -31,7 +31,8 @@
 		"./integration": "./src/integration.ts",
 		"./endpoint": "./src/endpoint/chat.ts",
 		"./admin": "./src/admin/index.tsx",
-		"./types": "./src/types.ts"
+		"./types": "./src/types.ts",
+		"./plugin-tools-endpoint": "./src/endpoint/plugin-tools-route.ts"
 	},
 	"scripts": {
 		"test": "bun test",
@@ -46,14 +47,23 @@
 	"dependencies": {
 		"@ai-sdk/anthropic": "4.0.115",
 		"@ai-sdk/google": "4.0.133",
+		"@ai-sdk/mcp": "2.0.110",
 		"@ai-sdk/openai": "4.0.130",
 		"@ai-sdk/openai-compatible": "3.0.100",
 		"@ai-sdk/provider": "4.0.40",
 		"@ai-sdk/react": "4.0.195",
 		"@assistant-ui/ai-sdk": "0.0.20",
 		"@assistant-ui/react": "0.15.38",
+		"@assistant-ui/react-markdown": "0.14.26",
 		"agents": "0.34.1",
 		"ai": "7.1.0",
+		"katex": "0.19.1",
+		"mermaid": "12.4.1",
+		"react-shiki": "0.11.3",
+		"rehype-katex": "7.0.1",
+		"remark-gfm": "4.0.1",
+		"remark-math": "6.0.0",
+		"yaml": "2.9.1",
 		"zod": "4.6.7"
 	},
 	"devDependencies": {
@@ -82,6 +92,7 @@
 	},
 	"overrides": {
 		"@ai-sdk/react": "4.0.195",
-		"ai": "7.1.0"
+		"ai": "7.1.0",
+		"katex": "0.19.1"
 	}
 }

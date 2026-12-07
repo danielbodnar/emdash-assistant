@@ -4,9 +4,11 @@
  * values are components even though PluginAdminExports types them as elements.
  *
  * Both pages load lazily: the chat page pulls in assistant-ui and the AI SDK.
+ * PageBoundary catches a chunk that fails to load.
  */
 import { Suspense, lazy } from "react";
 import type { ComponentType } from "react";
+import { PageBoundary } from "./page-boundary.tsx";
 
 const ChatPage = lazy(() => import("./chat-page.tsx"));
 const SettingsPage = lazy(() => import("./settings-page.tsx"));
@@ -17,17 +19,16 @@ const Loading = () => (
 	</p>
 );
 
-export const AssistantPage = () => (
-	<Suspense fallback={<Loading />}>
-		<ChatPage />
-	</Suspense>
+const page = (Page: ComponentType) => () => (
+	<PageBoundary>
+		<Suspense fallback={<Loading />}>
+			<Page />
+		</Suspense>
+	</PageBoundary>
 );
 
-export const AssistantSettingsPage = () => (
-	<Suspense fallback={<Loading />}>
-		<SettingsPage />
-	</Suspense>
-);
+export const AssistantPage = page(ChatPage);
+export const AssistantSettingsPage = page(SettingsPage);
 
 export const pages: Record<string, ComponentType> = {
 	"/": AssistantPage,

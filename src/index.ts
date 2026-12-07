@@ -16,6 +16,7 @@ import {
 	DESCRIPTION,
 	DISPLAY_NAME,
 	PLUGIN_ENTRYPOINT,
+	storageDeclaration,
 } from "./manifest.ts";
 import { resolveOptions } from "./options.ts";
 import {
@@ -44,6 +45,7 @@ export const pluginDescriptor = (
 	adminPages: ADMIN_PAGES.map((page) => ({ ...page })),
 	capabilities: [...CAPABILITIES],
 	allowedHosts: [...ALLOWED_HOSTS],
+	storage: storageDeclaration(),
 	options,
 });
 

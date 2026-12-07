@@ -135,7 +135,9 @@ describe("draftEntry", () => {
 });
 
 describe("publish and unpublish", () => {
-	test("publish reads the rev, then calls content_publish with it", async () => {
+	const reviewed = { rev: "rev-1", title: "A" };
+
+	test("publish checks the reviewed rev, then publishes exactly that rev", async () => {
 		const calls: Calls = [];
 		const port = createContentPort(
 			fakeCaller(
@@ -144,12 +146,43 @@ describe("publish and unpublish", () => {
 			),
 			ADMIN,
 		);
-		const published = await port.publish("posts", "01A");
+		const published = await port.publish("posts", "01A", reviewed);
 		expect(published.status).toBe("published");
 		expect(calls).toEqual([
 			{ name: "content_get", args: { collection: "posts", id: "01A" } },
 			{ name: "content_publish", args: { collection: "posts", id: "01A", _rev: "rev-1" } },
 		]);
+	});
+
+	test("an entry edited after the approval request isn't published", async () => {
+		const calls: Calls = [];
+		const port = createContentPort(
+			fakeCaller(
+				{
+					content_get: () => ({ ...item("draft"), _rev: "rev-2" }),
+					content_publish: () => item("published"),
+				},
+				calls,
+			),
+			ADMIN,
+		);
+		const error = await failure(port.publish("posts", "01A", reviewed));
+		expect(isPortError(error) && error.code).toBe("conflict");
+		expect(names(calls)).toEqual(["content_get"]);
+	});
+
+	test("a title that doesn't match the entry isn't published", async () => {
+		const calls: Calls = [];
+		const port = createContentPort(
+			fakeCaller(
+				{ content_get: () => item("draft"), content_publish: () => item("published") },
+				calls,
+			),
+			ADMIN,
+		);
+		const error = await failure(port.publish("posts", "01A", { rev: "rev-1", title: "Other" }));
+		expect(isPortError(error) && error.code).toBe("conflict");
+		expect(names(calls)).toEqual(["content_get"]);
 	});
 
 	test("a refusal from EmDash comes back as forbidden", async () => {
@@ -176,7 +209,7 @@ describe("publish and unpublish", () => {
 			fakeCaller({ content_get: () => ({ item: item("published").item }) }, calls),
 			ADMIN,
 		);
-		const error = await failure(port.publish("posts", "01A"));
+		const error = await failure(port.publish("posts", "01A", reviewed));
 		expect(isPortError(error) && error.code).toBe("forbidden");
 		expect(names(calls)).toEqual(["content_get"]);
 	});

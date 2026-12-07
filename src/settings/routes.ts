@@ -202,7 +202,8 @@ const guarded =
 		}
 	};
 
-const workerEnv = async (): Promise<Record<string, unknown>> => {
+/** The Worker env from "cloudflare:workers", loaded lazily so tests never import it. */
+export const workerEnv = async (): Promise<Record<string, unknown>> => {
 	const mod = await import("cloudflare:workers");
 	return mod.env as unknown as Record<string, unknown>;
 };

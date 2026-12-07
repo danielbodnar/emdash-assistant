@@ -7,6 +7,7 @@ import {
 	ENDPOINT_ENTRYPOINT,
 	optionsModuleSource,
 	optionsVitePlugin,
+	PLUGIN_TOOLS_ENTRYPOINT,
 } from "./integration.ts";
 import { resolveOptions } from "./options.ts";
 import { CLIENT_OPTIONS_MODULE_ID, OPTIONS_MODULE_ID } from "./types.ts";
@@ -28,19 +29,25 @@ const runSetup = async (integration: AstroIntegration) => {
 };
 
 describe("assistantIntegration", () => {
-	test("injects the endpoint at the default path, not prerendered", async () => {
+	test("injects the chat and plugin tool endpoints, not prerendered", async () => {
 		const { routes } = await runSetup(assistantIntegration(resolveOptions()));
 		expect(routes).toEqual([
 			{ pattern: "/_emdash-assistant/chat", entrypoint: ENDPOINT_ENTRYPOINT, prerender: false },
+			{
+				pattern: "/_emdash-assistant/chat/plugin-tools",
+				entrypoint: PLUGIN_TOOLS_ENTRYPOINT,
+				prerender: false,
+			},
 		]);
 		expect(ENDPOINT_ENTRYPOINT).toBe("emdash-assistant/endpoint");
+		expect(PLUGIN_TOOLS_ENTRYPOINT).toBe("emdash-assistant/plugin-tools-endpoint");
 	});
 
 	test("uses a configured chat path", async () => {
 		const { routes } = await runSetup(
 			assistantIntegration(resolveOptions({ chatPath: "/ai/chat" })),
 		);
-		expect(routes).toMatchObject([{ pattern: "/ai/chat" }]);
+		expect(routes).toMatchObject([{ pattern: "/ai/chat" }, { pattern: "/ai/chat/plugin-tools" }]);
 	});
 
 	test("adds the options plugin and keeps the package out of pre-bundling", async () => {
@@ -84,13 +91,16 @@ describe("client options module", () => {
 	const plugin = optionsVitePlugin(options);
 
 	test("carries the chat path and nothing else", async () => {
-		expect(clientOptions(options)).toEqual({ chatPath: "/ai/chat" });
+		expect(clientOptions(options)).toEqual({
+			chatPath: "/ai/chat",
+			pluginToolsPath: "/ai/chat/plugin-tools",
+		});
 		const source = plugin.load(plugin.resolveId(CLIENT_OPTIONS_MODULE_ID) ?? "") ?? "";
 		expect(source).toBe(clientModuleSource(options));
 		const mod = (await import(`data:text/javascript,${encodeURIComponent(source)}`)) as {
 			default: unknown;
 		};
-		expect(mod.default).toEqual({ chatPath: "/ai/chat" });
+		expect(mod.default).toEqual({ chatPath: "/ai/chat", pluginToolsPath: "/ai/chat/plugin-tools" });
 		for (const secretish of ["acme/site", "SITE_TOKEN", "APPROVAL_KEY", "CF_API_TOKEN"]) {
 			expect(source).not.toContain(secretish);
 		}

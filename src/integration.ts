@@ -1,5 +1,6 @@
 /**
- * Astro integration: injects the chat endpoint and serves two Vite virtual
+ * Astro integration: injects the chat endpoint and the plugin tool catalog
+ * endpoint (`${chatPath}/plugin-tools`), and serves two Vite virtual
  * modules.
  *
  * - `virtual:emdash-assistant/options`: the resolved options, for the
@@ -17,12 +18,15 @@ import {
 	CLIENT_OPTIONS_MODULE_ID,
 	OPTIONS_MODULE_ID,
 	PLUGIN_ID,
+	pluginToolsPathFor,
 	type ClientOptions,
 	type ResolvedAssistantOptions,
 } from "./types.ts";
 
 /** Package export Astro loads for the injected route. */
 export const ENDPOINT_ENTRYPOINT = `${PLUGIN_ID}/endpoint`;
+/** Package export for the plugin tool catalog route (admin only). */
+export const PLUGIN_TOOLS_ENTRYPOINT = `${PLUGIN_ID}/plugin-tools-endpoint`;
 
 const RESOLVED_OPTIONS_ID = `\0${OPTIONS_MODULE_ID}`;
 const RESOLVED_CLIENT_ID = `\0${CLIENT_OPTIONS_MODULE_ID}`;
@@ -30,6 +34,7 @@ const RESOLVED_CLIENT_ID = `\0${CLIENT_OPTIONS_MODULE_ID}`;
 /** Pure: the subset of options the admin bundle may see. */
 export const clientOptions = (options: ResolvedAssistantOptions): ClientOptions => ({
 	chatPath: options.chatPath,
+	pluginToolsPath: pluginToolsPathFor(options.chatPath),
 });
 
 /** Pure: the server options module's source. */
@@ -70,6 +75,11 @@ export const assistantIntegration = (options: ResolvedAssistantOptions): AstroIn
 	hooks: {
 		"astro:config:setup": ({ injectRoute, updateConfig }) => {
 			injectRoute({ pattern: options.chatPath, entrypoint: ENDPOINT_ENTRYPOINT, prerender: false });
+			injectRoute({
+				pattern: pluginToolsPathFor(options.chatPath),
+				entrypoint: PLUGIN_TOOLS_ENTRYPOINT,
+				prerender: false,
+			});
 			updateConfig({
 				vite: {
 					plugins: [optionsVitePlugin(options)],

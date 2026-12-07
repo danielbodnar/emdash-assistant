@@ -24,6 +24,7 @@ const fakeRepo = () => {
 	const refs = new Map<string, string>([["main", MAIN_HEAD]]);
 	const commits = new Map<string, string>([[MAIN_HEAD, MAIN_TREE]]);
 	const calls: { method: string; path: string; body: Record<string, unknown> | undefined }[] = [];
+	const pulls = new Set<string>();
 	let n = 0;
 	const sha = () => (++n).toString(16).padStart(40, "0");
 
@@ -69,7 +70,14 @@ const fakeRepo = () => {
 			return json({ sha: s, tree: { sha: body?.tree } }, 201);
 		}
 		if (method === "POST" && path === "/pulls") {
+			pulls.add(String(body?.head));
 			return json({ number: 7, html_url: "https://github.com/acme/site/pull/7" }, 201);
+		}
+		if (method === "GET" && path.startsWith("/pulls?")) {
+			const head = (url.searchParams.get("head") ?? "").replace(/^acme:/, "");
+			return json(
+				pulls.has(head) ? [{ number: 7, html_url: "https://github.com/acme/site/pull/7" }] : [],
+			);
 		}
 		if (method === "GET" && path.startsWith("/git/trees/main")) {
 			return json({
@@ -237,6 +245,41 @@ describe("githubTools", () => {
 		const e = await rejection(run(tools, "proposeCodeChange", PROPOSAL));
 		expect(e.code).toBe("conflict");
 		expect(e.message).toContain(first.branch);
+		expect(e.message).toContain("https://github.com/acme/site/pull/7");
+	});
+
+	test("files outside the writable paths are refused before touching GitHub", async () => {
+		const repo = fakeRepo();
+		const port = createGitHubPort({ owner: "acme", name: "site", token: "t", fetch: repo.fetch });
+		for (const path of ["README.md", "package.json", "scripts/deploy.sh", ".env"]) {
+			const e = await rejection(
+				run(githubTools(context(port)), "proposeCodeChange", {
+					...PROPOSAL,
+					files: [{ path, content: "x" }],
+				}),
+			);
+			expect(e.code).toBe("forbidden");
+		}
+		expect(repo.calls).toHaveLength(0);
+	});
+
+	test("the settings' writable paths replace the defaults; the denylist still wins", async () => {
+		const repo = fakeRepo();
+		const port = createGitHubPort({ owner: "acme", name: "site", token: "t", fetch: repo.fetch });
+		const tools = githubTools({ ...context(port), codePaths: ["docs/**", "**/package.json"] });
+		const denied = await rejection(
+			run(tools, "proposeCodeChange", {
+				...PROPOSAL,
+				files: [{ path: "docs/package.json", content: "{}" }],
+			}),
+		);
+		expect(denied.code).toBe("forbidden");
+		expect((await rejection(run(tools, "proposeCodeChange", PROPOSAL))).code).toBe("forbidden");
+		const ok = (await run(tools, "proposeCodeChange", {
+			...PROPOSAL,
+			files: [{ path: "docs/guide.md", content: "# Guide\n" }],
+		})) as { branch: string };
+		expect(ok.branch.startsWith("assistant/")).toBe(true);
 	});
 
 	test("refuses workflow files before touching GitHub", async () => {
@@ -312,8 +355,8 @@ const proposalCode = (files: { path: string; content: string }[]) => {
 
 describe("checkProposal", () => {
 	test("normalizes paths", () => {
-		expect(checkProposal([{ path: "./a/b.ts", content: "x" }])).toEqual([
-			{ path: "a/b.ts", content: "x" },
+		expect(checkProposal([{ path: "./src/b.ts", content: "x" }])).toEqual([
+			{ path: "src/b.ts", content: "x" },
 		]);
 	});
 
@@ -321,19 +364,22 @@ describe("checkProposal", () => {
 		expect(proposalCode([])).toBe("invalid");
 		expect(
 			proposalCode([
-				{ path: "a", content: "1" },
-				{ path: "/a", content: "2" },
+				{ path: "src/a", content: "1" },
+				{ path: "/src/a", content: "2" },
 			]),
 		).toBe("invalid");
 		expect(proposalCode([{ path: "../a", content: "1" }])).toBe("invalid");
-		expect(proposalCode([{ path: "a", content: "x".repeat(600 * 1024) }])).toBe("invalid");
+		expect(proposalCode([{ path: "src/a", content: "x".repeat(600 * 1024) }])).toBe("invalid");
 		expect(
 			proposalCode(
-				Array.from({ length: 3 }, (_, i) => ({ path: `f${i}`, content: "x".repeat(400 * 1024) })),
+				Array.from({ length: 3 }, (_, i) => ({
+					path: `src/f${i}`,
+					content: "x".repeat(400 * 1024),
+				})),
 			),
 		).toBe("invalid");
 		expect(
-			proposalCode(Array.from({ length: 21 }, (_, i) => ({ path: `f${i}`, content: "x" }))),
+			proposalCode(Array.from({ length: 21 }, (_, i) => ({ path: `src/f${i}`, content: "x" }))),
 		).toBe("invalid");
 	});
 });
@@ -350,5 +396,80 @@ describe("pullRequestBody", () => {
 		expect(pullRequestBody("", ["a"], null)).toBe(
 			"---\nProposed in the EmDash admin assistant.\n\nFiles:\n- `a`",
 		);
+	});
+});
+
+/** A port whose branch already exists, with the given state on it. */
+const leftoverBranch = (state: {
+	pull?: boolean;
+	ahead: number;
+	files?: Record<string, string>;
+}): { port: GitHubPort; commits: number; opened: number } => {
+	const counts = { commits: 0, opened: 0 };
+	const port: GitHubPort = {
+		repo: "acme/site",
+		defaultBranch: async () => "main",
+		readFile: async (path) => {
+			const content = state.files?.[path];
+			if (content === undefined) throw portError("not-found", "missing");
+			return { content, sha: "s" };
+		},
+		listTree: async () => [],
+		createBranch: async () => {
+			throw portError("conflict", "Reference already exists");
+		},
+		commitFiles: async () => {
+			counts.commits += 1;
+			return "c";
+		},
+		findPullRequest: async (branch) =>
+			state.pull ? { number: 3, url: "https://github.com/acme/site/pull/3", branch } : null,
+		commitsAhead: async () => state.ahead,
+		openPullRequest: async ({ branch }) => {
+			counts.opened += 1;
+			return { number: 4, url: "https://github.com/acme/site/pull/4", branch };
+		},
+	};
+	return Object.assign(counts, { port });
+};
+
+describe("a branch left by an earlier attempt", () => {
+	const files = PROPOSAL.files;
+	const held = Object.fromEntries(files.map((f) => [f.path, f.content]));
+
+	test("with no commits, the commit is made again and the pull request opened", async () => {
+		const left = leftoverBranch({ ahead: 0 });
+		const result = (await run(githubTools(context(left.port)), "proposeCodeChange", PROPOSAL)) as {
+			pullRequest: { number: number };
+		};
+		expect(result.pullRequest.number).toBe(4);
+		expect(left.commits).toBe(1);
+		expect(left.opened).toBe(1);
+	});
+
+	test("with exactly these files committed, only the pull request is opened", async () => {
+		const left = leftoverBranch({ ahead: 1, files: held });
+		await run(githubTools(context(left.port)), "proposeCodeChange", PROPOSAL);
+		expect(left.commits).toBe(0);
+		expect(left.opened).toBe(1);
+	});
+
+	test("with other changes on it, nothing is written", async () => {
+		const left = leftoverBranch({
+			ahead: 2,
+			files: { ...held, [files[0]?.path ?? ""]: "someone else's edit" },
+		});
+		const e = await rejection(run(githubTools(context(left.port)), "proposeCodeChange", PROPOSAL));
+		expect(e.code).toBe("conflict");
+		expect(left.commits).toBe(0);
+		expect(left.opened).toBe(0);
+	});
+
+	test("with an open pull request, it's a conflict that links it", async () => {
+		const left = leftoverBranch({ pull: true, ahead: 1, files: held });
+		const e = await rejection(run(githubTools(context(left.port)), "proposeCodeChange", PROPOSAL));
+		expect(e.code).toBe("conflict");
+		expect(e.message).toContain("https://github.com/acme/site/pull/3");
+		expect(left.opened).toBe(0);
 	});
 });

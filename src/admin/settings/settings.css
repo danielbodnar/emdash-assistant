@@ -1,0 +1,227 @@
+/*
+ * Assistant settings shell and shared form parts. Colours come from the
+ * --eda-* tokens on .eda-page (assistant.css), which follow the admin's Kumo
+ * tokens and switch with its light and dark modes.
+ *
+ * Layout is fluid. The nav and the panel sit side by side while both fit and
+ * wrap onto separate rows when they don't; no media query decides it. Lists
+ * of records fill the width with as many columns as fit.
+ */
+
+/* Shell: nav plus content */
+
+.eda-settings {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-start;
+	gap: clamp(1rem, 2vw, 2.5rem);
+	min-inline-size: 0;
+}
+
+.eda-settings__nav {
+	flex: 1 1 14rem;
+	min-inline-size: 0;
+	container-type: inline-size;
+}
+
+.eda-settings__panel {
+	flex: 999 1 34rem;
+	min-inline-size: 0;
+	border-radius: var(--eda-radius);
+	container-type: inline-size;
+}
+
+.eda-settings__panel:focus {
+	outline: none;
+}
+
+.eda-settings__panel:focus-visible {
+	outline: 0.125rem solid var(--eda-focus);
+	outline-offset: 0.25rem;
+}
+
+.eda-settings__links {
+	display: flex;
+	flex-direction: column;
+	gap: 0.125rem;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+/* Wrapped onto its own row, the nav becomes a row of links. */
+@container (inline-size > 32rem) {
+	.eda-settings__links {
+		flex-direction: row;
+		flex-wrap: wrap;
+		gap: 0.25rem;
+	}
+}
+
+.eda-page a.eda-settings__link {
+	display: block;
+	padding: 0.5rem 0.75rem;
+	border-inline-start: 0.1875rem solid transparent;
+	border-radius: var(--eda-radius-sm);
+	color: var(--eda-text);
+	font-size: 0.9375rem;
+	text-decoration: none;
+}
+
+.eda-page a.eda-settings__link:hover {
+	background: var(--eda-tint);
+}
+
+.eda-page a.eda-settings__link[aria-current="page"] {
+	border-inline-start-color: var(--eda-brand);
+	background: var(--eda-tint);
+	color: var(--eda-text-strong);
+	font-weight: var(--font-weight-semibold, 600);
+}
+
+/* Sections */
+
+.eda-section {
+	display: grid;
+	gap: var(--eda-gap);
+	min-inline-size: 0;
+}
+
+.eda-section__head {
+	display: grid;
+	gap: 0.375rem;
+}
+
+.eda-section__title {
+	margin: 0;
+	font-size: clamp(1.125rem, 1rem + 0.5vw, 1.375rem);
+	font-weight: var(--font-weight-semibold, 600);
+	color: var(--eda-text-strong);
+}
+
+.eda-section__description {
+	color: var(--eda-text-subtle);
+	font-size: 0.9375rem;
+}
+
+.eda-section__description > :is(p, ul) {
+	margin: 0;
+}
+
+/* Lists of records: as many columns as fit. */
+
+.eda-list {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+	gap: var(--eda-gap);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.eda-list > * {
+	min-inline-size: 0;
+}
+
+.eda-card {
+	display: grid;
+	align-content: start;
+	gap: 0.625rem;
+	min-inline-size: 0;
+	padding: clamp(0.875rem, 1.5vw, 1.25rem);
+	border: 1px solid var(--eda-line);
+	border-radius: var(--eda-radius);
+	background: var(--eda-raised);
+	overflow-wrap: anywhere;
+	container-type: inline-size;
+}
+
+.eda-card__title {
+	margin: 0;
+	font-size: 1rem;
+	font-weight: var(--font-weight-semibold, 600);
+	color: var(--eda-text-strong);
+}
+
+.eda-card[data-disabled] {
+	background: var(--eda-recessed);
+	color: var(--eda-text-subtle);
+}
+
+/* Shared form parts */
+
+.eda-textarea--code {
+	font-family: var(--font-mono, ui-monospace, monospace);
+	font-size: 0.875rem;
+	line-height: 1.5;
+	tab-size: 2;
+}
+
+.eda-check {
+	inline-size: 1.125rem;
+	block-size: 1.125rem;
+	margin: 0;
+	accent-color: var(--eda-brand);
+}
+
+/* Empty live regions leave the layout but stay in the accessibility tree, so text added later is announced. */
+.eda-field__error:empty,
+.eda-status:empty {
+	position: absolute;
+	inline-size: 1px;
+	block-size: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+}
+
+.eda-status {
+	margin: 0;
+	font-size: 0.875rem;
+	color: var(--eda-text-subtle);
+}
+
+.eda-status[data-tone="success"] {
+	color: var(--eda-success);
+}
+
+.eda-status[data-tone="error"] {
+	color: var(--eda-danger);
+}
+
+.eda-secret__row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem;
+}
+
+.eda-secret__row > .eda-input {
+	flex: 999 1 16rem;
+}
+
+.eda-secret__actions {
+	display: flex;
+	flex: 1 0 auto;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+}
+
+.eda-secret__actions > .eda-button {
+	flex: 1 0 auto;
+}
+
+/* Pairs of short fields share a row while they fit. */
+.eda-fields {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+	gap: var(--eda-gap);
+	align-items: start;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.eda-page a.eda-settings__link {
+		transition:
+			background-color 120ms ease,
+			border-color 120ms ease;
+	}
+}

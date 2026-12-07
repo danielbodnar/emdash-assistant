@@ -1,0 +1,30 @@
+{
+	"query": "emdash cms plugins",
+	"follow_up_questions": null,
+	"answer": null,
+	"images": [],
+	"results": [
+		{
+			"title": "Plugins & extensions | EmDash docs",
+			"url": "https://docs.example.org/plugins/",
+			"content": "Build plugins for EmDash: hooks, storage, admin pages and API routes. Plugins declare capabilities and storage collections in their descriptor, and EmDash enforces them at runtime. This sentence keeps going so the snippet is longer than five hundred characters and has to be cut by the parser before it reaches the model, which only needs a short summary of each result to decide whether to read the page itself with readPage. More words follow here to pass the limit comfortably: storage, routes, hooks, settings, admin, pages, blocks, fields, capabilities, sandbox.",
+			"score": 0.91,
+			"raw_content": null
+		},
+		{
+			"title": "",
+			"url": "https://blog.example.net/native-plugin",
+			"content": "A walkthrough of a native plugin with a React admin page.",
+			"score": 0.74,
+			"raw_content": null
+		},
+		{
+			"title": "Not a web link",
+			"url": "ftp://files.example.com/plugin.zip",
+			"content": "Skipped: not http or https.",
+			"score": 0.2,
+			"raw_content": null
+		}
+	],
+	"response_time": 1.12
+}

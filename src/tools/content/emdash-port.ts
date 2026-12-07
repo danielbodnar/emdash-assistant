@@ -155,9 +155,25 @@ export const createContentPort = (call: McpToolCaller, adminBase: string): Conte
 			return input.id === undefined ? createDraft(input) : updateDraft({ ...input, id: input.id });
 		},
 
-		publish: async (collection, id) => {
-			const rev = await revFor(collection, id, "publish");
-			const published = await call("content_publish", { collection, id, _rev: rev });
+		publish: async (collection, id, reviewed) => {
+			const current = await call("content_get", { collection, id });
+			const rev = entryRev(current);
+			if (!rev) throw portError("forbidden", `You can't publish entries in ${collection}.`);
+			if (rev !== reviewed.rev) {
+				throw portError(
+					"conflict",
+					"The entry changed after it was shown for approval, so it wasn't published. Read it again with getEntry and ask for approval again.",
+				);
+			}
+			const title = toEntrySummary(entryItem(current), collection, adminBase).title ?? "";
+			if (title !== reviewed.title) {
+				throw portError(
+					"conflict",
+					"The title on the approval doesn't match the entry, so it wasn't published. Use the title getEntry returned.",
+				);
+			}
+			// EmDash also refuses a stale _rev, so a change between the read and this call fails.
+			const published = await call("content_publish", { collection, id, _rev: reviewed.rev });
 			return toEntrySummary(withId(entryItem(published), id), collection, adminBase);
 		},
 

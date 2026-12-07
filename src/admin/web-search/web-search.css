@@ -1,0 +1,61 @@
+/*
+ * Web search section. Fields sit in a grid that fits as many columns as the
+ * section's width allows; the key field sits below the form so its own
+ * Enter-to-save never submits the settings. Colours come from the --eda-*
+ * tokens, so light and dark follow the admin's mode.
+ */
+
+.eda-websearch {
+	display: grid;
+	gap: var(--eda-gap, 1rem);
+	min-inline-size: 0;
+	container-type: inline-size;
+}
+
+.eda-websearch__form {
+	display: grid;
+	gap: var(--eda-gap, 1rem);
+	min-inline-size: 0;
+}
+
+.eda-websearch__group {
+	display: grid;
+	gap: 0.75rem;
+	min-inline-size: 0;
+	margin: 0;
+	padding: clamp(0.875rem, 2cqi, 1.25rem);
+	border: 1px solid var(--eda-line);
+	border-radius: var(--eda-radius);
+	background: var(--eda-raised);
+}
+
+.eda-websearch__group:disabled {
+	opacity: 0.6;
+}
+
+.eda-websearch__legend {
+	padding-inline: 0.375rem;
+	font-weight: 600;
+	color: var(--eda-text);
+}
+
+.eda-websearch__grid {
+	display: grid;
+	gap: var(--eda-gap, 1rem);
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+	align-items: start;
+}
+
+.eda-websearch__grid > * {
+	min-inline-size: 0;
+}
+
+.eda-websearch__keys {
+	display: grid;
+	gap: 0.75rem;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+	padding: clamp(0.875rem, 2cqi, 1.25rem);
+	border: 1px solid var(--eda-hairline, var(--eda-line));
+	border-radius: var(--eda-radius);
+	background: var(--eda-recessed, var(--eda-surface));
+}

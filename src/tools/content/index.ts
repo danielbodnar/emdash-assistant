@@ -103,7 +103,19 @@ export const inputSchemas = {
 			message: "rev is required when id is set: call getEntry first",
 			path: ["rev"],
 		}),
-	publishEntry: z.object({ collection, id: entryId }),
+	publishEntry: z.object({
+		collection,
+		id: entryId,
+		rev: z
+			.string()
+			.min(1)
+			.max(500)
+			.describe("The rev getEntry returned. Publishing refuses if the entry changed since."),
+		title: z
+			.string()
+			.max(500)
+			.describe("The title getEntry returned, or an empty string if it had none."),
+	}),
 	unpublishEntry: z.object({ collection, id: entryId }),
 } as const;
 
@@ -181,9 +193,11 @@ export const contentTools = (ctx: ToolContext): ToolSet => {
 		? {
 				publishEntry: tool({
 					description:
-						"Publish an entry, making its current draft live on the site. The user must approve each call.",
+						"Publish one revision of an entry, making it live on the site. Call getEntry first and pass its rev and title: the user approves that revision, and publishing refuses if the entry changed since. The user must approve each call.",
 					inputSchema: inputSchemas.publishEntry,
-					execute: guarded("publishEntry", (input) => port.publish(input.collection, input.id)),
+					execute: guarded("publishEntry", (input) =>
+						port.publish(input.collection, input.id, { rev: input.rev, title: input.title }),
+					),
 				}),
 				unpublishEntry: tool({
 					description:

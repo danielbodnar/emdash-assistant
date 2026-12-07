@@ -5,7 +5,12 @@
  * client when code proposals are enabled.
  */
 import { hasPermission } from "@emdash-cms/auth";
+import { dbStorage } from "../config/storage.ts";
+import { createConfigStore } from "../config/store.ts";
 import { createGitHubPort } from "../github/client.ts";
+import { boundFetch } from "../net/bound-fetch.ts";
+import { createPluginToolsPort } from "../plugin-tools/port.ts";
+import { createSecretPort } from "../secrets/named.ts";
 import { resolveModel } from "../providers/model.ts";
 import { availableKeyStores } from "../secrets/available.ts";
 import { selectKeyStore } from "../secrets/select.ts";
@@ -21,10 +26,17 @@ import type { SettingsAccess } from "emdash";
 import type { LogEntry } from "./errors.ts";
 import type { ChatContext, ChatDeps, ChatEnv } from "./handler.ts";
 import { rateLimiterFromBinding } from "./rate-limit.ts";
+import { EXTENSION_SOURCES } from "./sources.ts";
 
 const loadEnv = async (): Promise<ChatEnv> => {
 	const { env } = await import("cloudflare:workers");
 	return env as unknown as ChatEnv;
+};
+
+const dbOf = (ctx: ChatContext): EmDashDb => {
+	const db = (ctx.locals as { emdash?: { db?: EmDashDb } }).emdash?.db;
+	if (!db) throw portError("unavailable", "EmDash isn't initialised on the assistant route.");
+	return db;
 };
 
 /** One settings accessor per request, shared by the settings and key reads. */
@@ -33,9 +45,7 @@ const settingsAccessFor = (() => {
 	return (ctx: ChatContext): SettingsAccess => {
 		const cached = cache.get(ctx);
 		if (cached) return cached;
-		const db = (ctx.locals as { emdash?: { db?: EmDashDb } }).emdash?.db;
-		if (!db) throw portError("unavailable", "EmDash isn't initialised on the assistant route.");
-		const access = pluginSettingsAccess(db);
+		const access = pluginSettingsAccess(dbOf(ctx));
 		cache.set(ctx, access);
 		return access;
 	};
@@ -83,4 +93,20 @@ export const productionDeps = (options: ResolvedAssistantOptions): ChatDeps => (
 	}),
 	can: (user, permission) => hasPermission(user, permission),
 	log,
+	extensions: {
+		sources: EXTENSION_SOURCES,
+		base: async (ctx) => {
+			const settings = settingsAccessFor(ctx);
+			return {
+				config: createConfigStore({ storage: dbStorage(dbOf(ctx)), settings }),
+				secrets: createSecretPort(settings),
+				pluginTools: createPluginToolsPort({
+					locals: ctx.locals,
+					cache: ctx.cache,
+					origin: new URL(ctx.request.url).origin,
+				}),
+				fetch: boundFetch,
+			};
+		},
+	},
 });

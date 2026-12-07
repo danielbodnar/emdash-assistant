@@ -21,6 +21,12 @@ describe("approvalConfig", () => {
 		});
 	});
 
+	test("adds extension tools a source marked for approval", () => {
+		expect(
+			approvalConfig({ getEntry: t(), mcp_repo_merge: t() }, new Set(["mcp_repo_merge"])),
+		).toEqual({ mcp_repo_merge: "user-approval" });
+	});
+
 	test("only names tools that are offered", () => {
 		expect(approvalConfig({ getEntry: t(), publishEntry: t() })).toEqual({
 			publishEntry: "user-approval",

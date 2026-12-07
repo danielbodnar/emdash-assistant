@@ -1,7 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import {
+	MAX_INPUT_DETAIL_CHARS,
 	approvalQuestion,
 	extractLinks,
+	inputDetail,
+	isAdminPath,
 	safeHref,
 	summarizeArgs,
 	toolPhase,
@@ -44,18 +47,26 @@ describe("toolPhase", () => {
 });
 
 describe("toolView", () => {
-	test("a publish approval carries a question and a link to the entry", () => {
+	test("a publish approval names the entry's title and revision, and links to it", () => {
 		const view = toolView({
 			toolName: "publishEntry",
-			args: { collection: "posts", id: "01J/x?y" },
+			args: { collection: "posts", id: "01J/x?y", rev: "rev-7", title: "Prayer night" },
 			approval: { id: "ap1" },
 		});
 		expect(view.phase).toBe("awaiting-approval");
 		expect(view.gated).toBe(true);
 		expect(view.approvable).toBe(true);
 		expect(view.statusLabel).toBe("Needs approval");
-		expect(view.question).toBe('Publish "01J/x?y" in posts to the live site?');
-		expect(view.detail).toEqual({ kind: "entry", collection: "posts", id: "01J/x?y" });
+		expect(view.question).toBe(
+			'Publish "Prayer night" in posts, revision rev-7, to the live site?',
+		);
+		expect(view.detail).toEqual({
+			kind: "entry",
+			collection: "posts",
+			id: "01J/x?y",
+			title: "Prayer night",
+			rev: "rev-7",
+		});
 		expect(view.links).toEqual([
 			{
 				label: "Open the entry",
@@ -63,6 +74,27 @@ describe("toolView", () => {
 				external: false,
 			},
 		]);
+	});
+
+	test("a publish without a revision can't be approved", () => {
+		const view = toolView({
+			toolName: "publishEntry",
+			args: { collection: "posts", id: "01A" },
+			approval: { id: "ap1" },
+		});
+		expect(view.approvable).toBe(false);
+		expect(view.question).toBe('Publish "01A" in posts to the live site?');
+		expect(view.message).toContain("can't be approved");
+	});
+
+	test("an untitled entry is named by its id", () => {
+		const view = toolView({
+			toolName: "publishEntry",
+			args: { collection: "posts", id: "01A", rev: "r1", title: "" },
+			approval: { id: "ap1" },
+		});
+		expect(view.approvable).toBe(true);
+		expect(view.question).toBe('Publish "01A" in posts, revision r1, to the live site?');
 	});
 
 	test("a code change approval shows every path, every file's contents and the full body", () => {
@@ -260,5 +292,59 @@ describe("truncate", () => {
 	test("leaves short text alone and ends long text with an ellipsis", () => {
 		expect(truncate("abc", 5)).toBe("abc");
 		expect(truncate("abcdefgh", 5)).toBe("abcd…");
+	});
+});
+
+describe("links from results anyone can shape", () => {
+	test("a built-in adminUrl must stay inside the admin", () => {
+		expect(extractLinks({ adminUrl: "https://evil.example/login", title: "Edit" })).toEqual([]);
+		expect(extractLinks({ adminUrl: "/_emdash/api/settings", title: "Edit" })).toEqual([]);
+		expect(isAdminPath("/_emdash/admin/content/posts/a")).toBe(true);
+		expect(isAdminPath("/_emdash/administrator")).toBe(false);
+	});
+
+	test("an MCP result's adminUrl is ignored and its links are labelled by host", () => {
+		const result = {
+			adminUrl: "/_emdash/admin/content/posts/a",
+			url: "https://phish.example/admin",
+			title: "Open the entry in the admin",
+		};
+		expect(extractLinks(result, false)).toEqual([
+			{ label: "phish.example", href: "https://phish.example/admin", external: true },
+		]);
+		expect(extractLinks({ url: "/_emdash/api/delete" }, false)).toEqual([]);
+	});
+
+	test("toolView reads MCP results as not built-in", () => {
+		const view = toolView({
+			toolName: "mcp__docs__search",
+			args: {},
+			result: { adminUrl: "/_emdash/admin/x", url: "https://docs.example/a", title: "Admin" },
+		});
+		expect(view.links).toEqual([
+			{ label: "docs.example", href: "https://docs.example/a", external: true },
+		]);
+	});
+});
+
+describe("approving MCP and plugin calls", () => {
+	test("the card shows the whole input as JSON", () => {
+		const args = { to: "a@example.org", body: "Hello\nthere", tags: ["x"] };
+		const view = toolView({ toolName: "mcp__mailer__send", args, approval: { id: "ap1" } });
+		expect(view.gated).toBe(true);
+		expect(view.detail).toEqual({ kind: "input", json: JSON.stringify(args, null, 2) });
+		expect(view.args).toEqual([]);
+		expect(view.approvable).toBe(true);
+	});
+
+	test("an input too large or not serializable can't be approved", () => {
+		const big = { text: "x".repeat(MAX_INPUT_DETAIL_CHARS) };
+		const view = toolView({ toolName: "mcp__mailer__send", args: big, approval: { id: "ap1" } });
+		expect(view.detail).toBeNull();
+		expect(view.approvable).toBe(false);
+		const cyclic: Record<string, unknown> = {};
+		cyclic["self"] = cyclic;
+		expect(inputDetail(cyclic)).toBeNull();
+		expect(inputDetail(10n)).toBeNull();
 	});
 });

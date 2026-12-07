@@ -119,7 +119,9 @@ describe("createMcpContentPort against emdash 1.7", () => {
 	test("a contributor's publish is refused by EmDash and nothing is published", async () => {
 		const calls: Call[] = [];
 		const port = portFor(user(Role.CONTRIBUTOR, "u-contributor"), calls);
-		const failure = await port.publish("posts", "01JDRAFT").catch((error: unknown) => error);
+		const failure = await port
+			.publish("posts", "01JDRAFT", { rev: "rev-1", title: "Hello" })
+			.catch((error: unknown) => error);
 		expect(isPortError(failure)).toBe(true);
 		expect(isPortError(failure) && failure.code).toBe("forbidden");
 		expect(isPortError(failure) && failure.message).toBe(
@@ -131,7 +133,7 @@ describe("createMcpContentPort against emdash 1.7", () => {
 	test("an author may publish their own entry", async () => {
 		const calls: Call[] = [];
 		const port = portFor(user(Role.AUTHOR, "u-contributor"), calls);
-		const published = await port.publish("posts", "01JDRAFT");
+		const published = await port.publish("posts", "01JDRAFT", { rev: "rev-1", title: "Hello" });
 		expect(published.status).toBe("published");
 		const publish = calls.find((call) => call.name === "handleContentPublish");
 		expect(publish?.args[2]).toMatchObject({ _rev: "rev-1" });
