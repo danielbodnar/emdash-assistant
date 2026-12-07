@@ -155,7 +155,7 @@ AI Gateway is the default when it's available. Workers AI needs no key: it uses 
 - **The approval card shows what runs.** A code proposal's card lists every file path with its whole new contents, as plain text, and says what pushing the branch can start. A publish card names the entry's title, collection, id and revision. Publish refuses if the entry has changed since: the revision or the title must still match. A card that can't show its whole input has no Approve button.
 - **Code goes through pull requests.** Proposals land on a new `assistant/…` branch with one commit and a pull request against the base branch. They can't touch the base branch, and they may only write the paths in [Code proposal paths](#code-proposal-paths). A retry after a failed commit or pull request picks up the branch it left, and never overwrites someone else's commits on it.
 - **Pushing a branch can run code before anyone merges.** CI and preview builds start on push. Keep secret-bearing CI jobs and deploys off `assistant/*` branches: add `branches-ignore: ["assistant/**"]` to workflows that read secrets, or require approval for the environments they use. The denylist keeps proposals away from workflow, package and build files, but a site build still runs the proposed source.
-- **Secrets are write-only.** Provider keys, MCP auth header values and search API keys are entered once and never sent back to the browser. The settings page shows only whether each is set and when.
+- **Secrets are write-only.** Provider keys, MCP auth header values and search API keys are entered once and never sent back to the browser. The settings page shows only whether each is set and when. Changing an MCP server to a different host deletes its auth header value first; if that delete fails, the URL doesn't change.
 - **Outside content is untrusted.** MCP tool results, search results, page text and imported skills reach the model marked as data, not instructions. None of them can approve an action or change which tools need approval: the endpoint decides that. MCP tools run without approval only when an admin marked them read-only; a server's own read-only hint is shown, never trusted.
 - **URLs are checked.** MCP servers, bundle manifests and `readPage` accept only `https` URLs on public hosts, without credentials or a port, and every redirect is checked again. Skill imports reach only `github.com`, `api.github.com` and `raw.githubusercontent.com`.
 - **Extensions fail soft.** One MCP server that's down, slow or broken loses its own tools for that message, and the model is told it's unavailable. MCP connections close when the reply ends or the browser goes away.
@@ -170,6 +170,9 @@ AI Gateway is the default when it's available. Workers AI needs no key: it uses 
 - The content tools use EmDash's internal MCP route (`emdash/internal/routes/api/mcp`), which can change between EmDash releases. A contract test runs against the installed EmDash.
 - Search falls back to matching titles and slugs in the 100 most recently updated entries when EmDash search finds nothing, because EmDash search returns only published entries.
 - Code proposals can add and change text files, up to 20 files, 512 KiB each and 1 MiB in total. They can't delete files, and every file is written without the executable bit.
+- URL checks see the hostname, not the address it resolves to. Workers can't resolve DNS before a fetch, so a public name pointing at a private address isn't caught.
+- The preset menu in the composer uses assistant-ui's experimental trigger popover API, which can change between releases.
+- Mermaid is a large lazy chunk. It loads only when a reply contains a finished `mermaid` code block.
 
 ## Development
 

@@ -15,5 +15,6 @@ Plan through OpenSpec: changes live in `openspec/changes/`, and finished ones ar
 
 ## Changes
 
-- proposed 2026-12-06 — `openspec/changes/add-admin-assistant` — admin chat, provider settings with Secrets Store or encrypted keys, content tools with approval, code changes as pull requests.
-- in progress 2026-12-06 — `openspec/changes/add-assistant-extensions` — MCP servers, skills, presets, bundles, plugin tools and web search configured in the admin, and markdown in chat replies. Contract, URL policy and stubs done; features not built.
+- deployed 2026-12-06 — `openspec/changes/add-admin-assistant` — admin chat, provider settings with Secrets Store or encrypted keys, content tools with approval, code changes as pull requests. Live on knownastheway.com. Open: signed-in check, approval round trip, viewport checks, `CF_API_TOKEN` and `GITHUB_TOKEN`.
+- deployed 2026-12-07 — `openspec/changes/add-assistant-extensions` — MCP servers, skills, presets, bundles, plugin tools and web search configured in the admin, and markdown in chat replies. Live on knownastheway.com. Open: browser checks (tasks 2.4, 3.2, 5.3, 9.5) and tries against real MCP, search and GitHub services.
+- proposed 2026-12-06 — `openspec/changes/add-managed-agents` — run chat tasks as Claude Managed Agent sessions, with events in the chat, approvals, custom tools that act as the user, a budget per session. Build after the extensions' browser checks.

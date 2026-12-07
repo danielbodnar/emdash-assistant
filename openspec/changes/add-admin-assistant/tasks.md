@@ -5,7 +5,7 @@
 - [ ] 1.1 Check whether `locals.user` is set on an injected route outside `/_emdash/`. Use a throwaway route in a local EmDash site. (Answered from the 1.7.0 source in design.md Log; still to run against a live site.)
 - [x] 1.2 Find the server-side API that changes content as the signed-in user (`locals.emdash` handlers, or plugin `ctx.content`). Record the answer in design.md.
 - [x] 1.3 Check whether the Cloudflare API can attach a Secrets Store secret to an AI Gateway as a BYOK key.
-- [ ] 1.4 Confirm a native plugin's `admin.entry` can bundle `@assistant-ui/react` against the admin's React 19. (The admin entry bundles with Bun and React external; not yet built inside an EmDash site's Vite build.)
+- [x] 1.4 Confirm a native plugin's `admin.entry` can bundle `@assistant-ui/react` against the admin's React 19. (Builds inside the theway.sh Vite build, where the chat page is a lazy chunk of the admin registry. Rendering is task 4.3.)
 
 ## 2. Package scaffold
 
@@ -42,6 +42,6 @@
 
 ## 7. Install on theway.sh
 
-- [ ] 7.1 Add the package, the plugin and the integration in `knownastheway/theway.sh`.
-- [ ] 7.2 Secrets and bindings: `CF_API_TOKEN`, `CF_ACCOUNT_ID`, AI Gateway, rate limit, `GITHUB_TOKEN`, approval secret, in production and in `previews`.
+- [x] 7.1 Add the package, the plugin and the integration in `knownastheway/theway.sh`. (knownastheway/theway.sh#24, updated in #25.)
+- [ ] 7.2 Secrets and bindings: `CF_API_TOKEN`, `CF_ACCOUNT_ID`, AI Gateway, rate limit, `GITHUB_TOKEN`, approval secret, in production and in `previews`. (Done: the `AI` binding and `ASSISTANT_RATE_LIMIT` in production and previews, and `ASSISTANT_APPROVAL_SECRET` in production. Open: `CF_API_TOKEN` and `CF_ACCOUNT_ID`, so keys are kept in encrypted settings; `GITHUB_TOKEN`, so code proposals are off.)
 - [ ] 7.3 Check the page at 390, 1440 and 3840 wide, in light and dark, on a preview.
