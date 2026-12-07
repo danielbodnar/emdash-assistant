@@ -1,0 +1,144 @@
+# emdash-assistant
+
+An AI assistant for [EmDash](https://docs.emdashcms.com) sites on Cloudflare Workers. It adds a chat page to the EmDash admin. The assistant reads content, writes drafts, and publishes, unpublishes or opens pull requests once someone approves the action in the chat.
+
+It's two pieces from one package:
+
+- A native EmDash plugin: the admin chat page, a settings page, and the settings routes.
+- An Astro integration: the streaming chat endpoint. EmDash plugin routes buffer their responses, so the stream can't run there.
+
+```mermaid
+flowchart LR
+  A[Admin chat page<br/>assistant-ui] -- UI message stream --> E[Chat endpoint<br/>/_emdash-assistant/chat]
+  E -- streamText --> M[Model<br/>AI Gateway or provider]
+  E -- tools, as the signed-in user --> C[EmDash MCP handler]
+  E -- proposeCodeChange --> G[GitHub pull request]
+  S[Settings page] --> R[Plugin routes] --> K[Key store<br/>AI Gateway BYOK or encrypted settings]
+```
+
+## Install
+
+```sh
+bun add github:danielbodnar/emdash-assistant
+```
+
+Peer dependencies: `emdash` 1.7, `@emdash-cms/auth` 1.7, `astro` 7, `react` and `react-dom` 19. The site also needs `@astrojs/react`, which the EmDash admin already requires.
+
+## Wire it up
+
+```js
+// astro.config.mjs
+import cloudflare from "@astrojs/cloudflare";
+import react from "@astrojs/react";
+import { defineConfig } from "astro/config";
+import emdash from "emdash/astro";
+import { emdashAssistant } from "emdash-assistant";
+
+const assistant = emdashAssistant({
+	rateLimitBinding: "ASSISTANT_RATE_LIMIT",
+	github: { repo: "owner/site" },
+});
+
+export default defineConfig({
+	output: "server",
+	adapter: cloudflare(),
+	integrations: [react(), emdash({ plugins: [assistant.plugin] }), assistant.integration],
+});
+```
+
+`emdashAssistant()` validates the options when the config loads, so a bad option fails the build.
+
+The admin sidebar gets two pages: **Assistant** (the chat) and **Assistant settings**. Pick a provider and model in settings, then save a key.
+
+## Options
+
+| Option                    | Default                     | Purpose                                                         |
+| ------------------------- | --------------------------- | --------------------------------------------------------------- |
+| `chatPath`                | `/_emdash-assistant/chat`   | Streaming endpoint. Must not be under `/_emdash/`.              |
+| `minRole`                 | `editor`                    | Lowest role that can chat. Settings can raise it, not lower it. |
+| `maxBodyBytes`            | `262144`                    | Request body cap for the chat endpoint                          |
+| `maxSteps`                | `8`                         | Model steps per message, tool calls included                    |
+| `rateLimitBinding`        | none                        | Workers rate-limit binding, keyed per user                      |
+| `aiBinding`               | `AI`                        | Workers AI binding, also used to reach AI Gateway               |
+| `cloudflare.accountIdEnv` | `CF_ACCOUNT_ID`             | Env var with the account id                                     |
+| `cloudflare.apiTokenEnv`  | `CF_API_TOKEN`              | Env var with the Cloudflare API token                           |
+| `github.repo`             | none                        | `owner/name`. Code proposals are off without it.                |
+| `github.tokenEnv`         | `GITHUB_TOKEN`              | Env var with the GitHub token                                   |
+| `github.baseBranch`       | the repo's default branch   | Branch to read from and open pull requests against              |
+| `approvalSecretEnv`       | `ASSISTANT_APPROVAL_SECRET` | Env var with the secret that signs tool approvals               |
+
+## Worker bindings and secrets
+
+```jsonc
+// wrangler.jsonc (excerpt)
+{
+	"ai": { "binding": "AI" },
+	"ratelimits": [
+		{
+			"name": "ASSISTANT_RATE_LIMIT",
+			"namespace_id": "1001",
+			"simple": { "limit": 20, "period": 60 },
+		},
+	],
+	"observability": {
+		"enabled": true,
+		"logs": { "enabled": true, "invocation_logs": true },
+		"traces": { "enabled": true },
+		"issues": { "enabled": true },
+	},
+	"logpush": true,
+}
+```
+
+Previews don't inherit bindings. Repeat `ai` and `ratelimits` under `previews`, with a different `namespace_id`.
+
+Secrets, set with `wrangler secret put`:
+
+| Name                        | Needed for                                                                                                                                      |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CF_ACCOUNT_ID`             | Keeping provider keys on AI Gateway. Can be a plain variable.                                                                                   |
+| `CF_API_TOKEN`              | Keeping provider keys on AI Gateway. Scope it to one account with AI Gateway Edit and Secrets Store Edit, and nothing else.                     |
+| `EMDASH_ENCRYPTION_KEY`     | Keeping provider keys in EmDash's encrypted plugin settings instead. EmDash already uses it for its own secrets.                                |
+| `GITHUB_TOKEN`              | Code proposals. Use a fine-grained token for the site's repo only, with Contents and Pull requests set to read and write.                       |
+| `ASSISTANT_APPROVAL_SECRET` | Publish, unpublish and code proposals. At least 32 random characters, such as `openssl rand -base64 48`. Without it those tools aren't offered. |
+
+## Provider keys
+
+The settings page takes a key once and never shows it again. It shows only whether a key is set, where, and when it was saved. There are two stores:
+
+- **AI Gateway (Secrets Store).** The key is saved as an AI Gateway provider config, which AI Gateway keeps in Secrets Store. The Worker never reads it: requests go through the AI binding with a BYOK alias. Needs `CF_ACCOUNT_ID`, `CF_API_TOKEN`, a gateway id in settings with authentication turned on for that gateway, and Anthropic, OpenAI or Google as the provider.
+- **Encrypted settings.** The key is encrypted with `EMDASH_ENCRYPTION_KEY` and stored in EmDash's options table. The Worker decrypts it per request.
+
+AI Gateway is the default when it's available. Workers AI needs no key: it uses the AI binding. An OpenAI-compatible provider needs a base URL and always goes direct to it, not through AI Gateway.
+
+## Security model
+
+- **The assistant acts as the signed-in user.** Content tools call EmDash's own MCP handler with that user's session, so EmDash's role, ownership and permission checks apply to every read and write. The plugin itself asks for no content capabilities.
+- **Tools follow the user's permissions.** Read tools are always offered. Schema tools need `schema:read`, drafting needs `content:create`, publishing needs `content:publish_own`, and code proposals need `plugins:manage`.
+- **Changes to the live site need approval.** `publishEntry`, `unpublishEntry` and `proposeCodeChange` stop and ask in the chat. Approvals are signed with the approval secret, so a client can't forge one. `draftEntry` never publishes, and refuses to overwrite a live entry in a collection without revisions.
+- **Code goes through pull requests.** Proposals land on a new `assistant/…` branch with one commit and a pull request against the base branch. They can't touch the default branch, `.github/workflows/` or `.github/actions/`.
+- **The endpoint checks every request itself.** It requires a session (401), the minimum role (403), `X-EmDash-Request: 1` and, when the browser sends one, an `Origin` matching the site (403), a body under the cap (413) and the rate limit (429), before any model call. The client can't set the system prompt or tools.
+- **Keys stay server-side.** Keys never appear in responses, logs or errors. Provider and upstream errors reach the browser as fixed messages. The admin bundle gets only the chat path, not env var names or the repo.
+
+## Limitations
+
+- Chat history lives in the browser tab. Reloading the page starts a new conversation.
+- Rate limits are per Cloudflare location and approximate, as Workers rate limiting is.
+- Behind Cloudflare Access, the endpoint relies on the EmDash session and doesn't re-check the Access token on each request.
+- The content tools use EmDash's internal MCP route (`emdash/internal/routes/api/mcp`), which can change between EmDash releases. A contract test runs against the installed EmDash.
+- Search falls back to matching titles and slugs in the 100 most recently updated entries when EmDash search finds nothing, because EmDash search returns only published entries.
+- Code proposals can add and change text files, up to 20 files, 512 KiB each and 1 MiB in total. They can't delete files, and every file is written without the executable bit.
+
+## Development
+
+```sh
+bun install
+bun run check        # typecheck, lint, format check, tests
+bun run test:vitest  # the same tests under Vitest
+```
+
+The design and its decisions are in [`openspec/changes/add-admin-assistant/`](openspec/changes/add-admin-assistant/). Changes that ship carry a changeset (`bunx changeset`).
+
+## License
+
+MIT

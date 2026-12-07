@@ -1,0 +1,453 @@
+/*
+ * Assistant admin pages. Colours, radii and type come from the admin's Kumo
+ * tokens, which switch with the admin's light and dark modes. Fallbacks use
+ * CSS system colours so the pages still follow the colour scheme without them.
+ * Layout is fluid: grid and flex with clamp(), minmax() and container queries.
+ */
+
+.eda-page {
+	--eda-surface: var(--color-kumo-base, Canvas);
+	--eda-raised: var(--color-kumo-elevated, Canvas);
+	--eda-recessed: var(--color-kumo-recessed, color-mix(in oklab, CanvasText 4%, Canvas));
+	--eda-tint: var(--color-kumo-tint, color-mix(in oklab, CanvasText 6%, Canvas));
+	--eda-line: var(--color-kumo-line, color-mix(in oklab, CanvasText 18%, Canvas));
+	--eda-hairline: var(--color-kumo-hairline, color-mix(in oklab, CanvasText 10%, Canvas));
+	--eda-text: var(--text-color-kumo-default, CanvasText);
+	--eda-text-subtle: var(--text-color-kumo-subtle, color-mix(in oklab, CanvasText 65%, Canvas));
+	--eda-text-strong: var(--text-color-kumo-strong, CanvasText);
+	--eda-link: var(--text-color-kumo-link, LinkText);
+	--eda-brand: var(--color-kumo-brand, Highlight);
+	--eda-brand-hover: var(--color-kumo-brand-hover, var(--eda-brand));
+	--eda-on-brand: var(--text-color-kumo-inverse, HighlightText);
+	--eda-focus: var(--color-kumo-focus, Highlight);
+	--eda-danger: var(--text-color-kumo-danger, CanvasText);
+	--eda-danger-tint: var(--color-kumo-danger-tint, var(--eda-tint));
+	--eda-success: var(--text-color-kumo-success, CanvasText);
+	--eda-success-tint: var(--color-kumo-success-tint, var(--eda-tint));
+	--eda-warning: var(--text-color-kumo-warning, CanvasText);
+	--eda-warning-tint: var(--color-kumo-warning-tint, var(--eda-tint));
+	--eda-info: var(--text-color-kumo-info, CanvasText);
+	--eda-info-tint: var(--color-kumo-info-tint, var(--eda-tint));
+	--eda-radius: var(--radius-lg, 0.5rem);
+	--eda-radius-sm: var(--radius-md, 0.375rem);
+	--eda-gap: clamp(0.75rem, 1.5vw, 1.5rem);
+
+	display: flex;
+	flex-direction: column;
+	gap: var(--eda-gap);
+	inline-size: 100%;
+	min-inline-size: 0;
+	color: var(--eda-text);
+	font-family: var(--font-sans, system-ui, sans-serif);
+	container-type: inline-size;
+}
+
+.eda-page * {
+	box-sizing: border-box;
+}
+
+.eda-page__title {
+	margin: 0;
+	font-size: clamp(1.25rem, 1rem + 1vw, 1.75rem);
+	font-weight: var(--font-weight-semibold, 600);
+	color: var(--eda-text-strong);
+}
+
+.eda-visually-hidden {
+	position: absolute;
+	inline-size: 1px;
+	block-size: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+.eda-loading,
+.eda-hint {
+	margin: 0;
+	color: var(--eda-text-subtle);
+	font-size: 0.875rem;
+}
+
+.eda-error,
+.eda-field__error {
+	margin: 0;
+	color: var(--eda-danger);
+	font-size: 0.875rem;
+}
+
+.eda-notice {
+	display: grid;
+	gap: 0.5rem;
+	padding: clamp(1rem, 2vw, 1.5rem);
+	border: 1px solid var(--eda-line);
+	border-radius: var(--eda-radius);
+	background: var(--eda-raised);
+}
+
+.eda-notice p {
+	margin: 0;
+}
+
+.eda-notice__title {
+	margin: 0;
+	font-size: 1.0625rem;
+	font-weight: var(--font-weight-semibold, 600);
+}
+
+/* Buttons and inputs */
+
+.eda-button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.375rem;
+	min-block-size: 2.25rem;
+	padding: 0.5rem 1rem;
+	border: 1px solid var(--eda-line);
+	border-radius: var(--eda-radius-sm);
+	background: var(--eda-raised);
+	color: var(--eda-text);
+	font: inherit;
+	font-size: 0.875rem;
+	font-weight: var(--font-weight-medium, 500);
+	text-decoration: none;
+	cursor: pointer;
+}
+
+.eda-button:hover:not(:disabled) {
+	background: var(--eda-tint);
+}
+
+.eda-button--primary {
+	border-color: transparent;
+	background: var(--eda-brand);
+	color: var(--eda-on-brand);
+}
+
+.eda-button--primary:hover:not(:disabled) {
+	background: var(--eda-brand-hover);
+}
+
+.eda-button:disabled {
+	opacity: 0.6;
+	cursor: not-allowed;
+}
+
+.eda-input {
+	inline-size: 100%;
+	min-inline-size: 0;
+	padding: 0.5rem 0.75rem;
+	border: 1px solid var(--eda-line);
+	border-radius: var(--eda-radius-sm);
+	background: var(--eda-surface);
+	color: var(--eda-text);
+	font: inherit;
+	font-size: 0.9375rem;
+}
+
+.eda-input::placeholder {
+	color: var(--eda-text-subtle);
+}
+
+.eda-textarea {
+	resize: vertical;
+	min-block-size: 8rem;
+}
+
+.eda-page :is(a, button, input, select, textarea):focus-visible {
+	outline: 0.125rem solid var(--eda-focus);
+	outline-offset: 0.125rem;
+}
+
+.eda-page a:not(.eda-button) {
+	color: var(--eda-link);
+}
+
+.eda-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem 0.75rem;
+}
+
+/* Chat */
+
+.eda-thread {
+	display: grid;
+	grid-template-rows: minmax(0, 1fr) auto;
+	block-size: clamp(28rem, 100dvh - 10rem, 200rem);
+	min-inline-size: 0;
+	border: 1px solid var(--eda-line);
+	border-radius: var(--eda-radius);
+	background: var(--eda-surface);
+	overflow: hidden;
+}
+
+.eda-viewport {
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	padding: clamp(0.75rem, 2vw, 1.5rem);
+	container-type: inline-size;
+}
+
+.eda-empty {
+	display: grid;
+	place-items: center;
+	min-block-size: 100%;
+	padding: 2rem 1rem;
+	color: var(--eda-text-subtle);
+	text-align: center;
+}
+
+.eda-log {
+	display: flex;
+	flex-direction: column;
+	gap: var(--eda-gap);
+}
+
+.eda-msg {
+	display: flex;
+	flex-direction: column;
+	gap: 0.5rem;
+	min-inline-size: 0;
+	overflow-wrap: anywhere;
+}
+
+.eda-msg--user {
+	align-self: flex-end;
+	inline-size: fit-content;
+	max-inline-size: 85%;
+	padding: 0.625rem 0.875rem;
+	border-radius: var(--eda-radius);
+	background: var(--eda-tint);
+}
+
+.eda-msg--assistant {
+	align-self: stretch;
+}
+
+.eda-text {
+	margin: 0;
+	line-height: 1.6;
+	white-space: pre-wrap;
+}
+
+/* Tool calls */
+
+.eda-tool {
+	display: grid;
+	gap: 0.5rem;
+	padding: 0.75rem 0.875rem;
+	border: 1px solid var(--eda-hairline);
+	border-inline-start: 0.25rem solid var(--eda-line);
+	border-radius: var(--eda-radius-sm);
+	background: var(--eda-recessed);
+	font-size: 0.875rem;
+	container-type: inline-size;
+}
+
+.eda-tool[data-phase="awaiting-approval"] {
+	border-inline-start-color: var(--eda-warning);
+}
+
+.eda-tool[data-phase="done"] {
+	border-inline-start-color: var(--eda-success);
+}
+
+.eda-tool:is([data-phase="error"], [data-phase="denied"]) {
+	border-inline-start-color: var(--eda-danger);
+}
+
+.eda-tool__head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5rem;
+}
+
+.eda-tool__title {
+	margin: 0;
+	font-size: 0.9375rem;
+	font-weight: var(--font-weight-semibold, 600);
+}
+
+.eda-badge {
+	padding: 0.125rem 0.5rem;
+	border-radius: 999rem;
+	background: var(--eda-info-tint);
+	color: var(--eda-info);
+	font-size: 0.75rem;
+	font-weight: var(--font-weight-medium, 500);
+	white-space: nowrap;
+}
+
+.eda-badge[data-phase="awaiting-approval"] {
+	background: var(--eda-warning-tint);
+	color: var(--eda-warning);
+}
+
+.eda-badge:is([data-phase="done"], [data-phase="approved"]) {
+	background: var(--eda-success-tint);
+	color: var(--eda-success);
+}
+
+.eda-badge:is([data-phase="error"], [data-phase="denied"]) {
+	background: var(--eda-danger-tint);
+	color: var(--eda-danger);
+}
+
+.eda-tool__args {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+	gap: 0.25rem 1rem;
+	margin: 0;
+}
+
+.eda-tool__arg {
+	display: flex;
+	gap: 0.5rem;
+	min-inline-size: 0;
+}
+
+.eda-tool__arg dt {
+	color: var(--eda-text-subtle);
+}
+
+.eda-tool__arg dd {
+	margin: 0;
+	min-inline-size: 0;
+	overflow-wrap: anywhere;
+	font-family: var(--font-mono, ui-monospace, monospace);
+}
+
+.eda-tool__message {
+	margin: 0;
+}
+
+.eda-tool__links {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.25rem 1rem;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.eda-approval {
+	display: grid;
+	gap: 0.5rem;
+	padding-block-start: 0.5rem;
+	border-block-start: 1px solid var(--eda-hairline);
+}
+
+.eda-approval__question {
+	margin: 0;
+	font-weight: var(--font-weight-medium, 500);
+}
+
+/* Composer */
+
+.eda-composer {
+	display: grid;
+	gap: 0.5rem;
+	padding: clamp(0.75rem, 1.5vw, 1rem);
+	border-block-start: 1px solid var(--eda-line);
+	background: var(--eda-raised);
+}
+
+.eda-composer__input {
+	resize: none;
+	line-height: 1.5;
+}
+
+.eda-composer__bar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5rem;
+}
+
+/* Settings */
+
+.eda-form {
+	display: grid;
+	gap: var(--eda-gap);
+}
+
+.eda-fieldset {
+	display: grid;
+	gap: 0.75rem;
+	min-inline-size: 0;
+	margin: 0;
+	padding: clamp(1rem, 2vw, 1.5rem);
+	border: 1px solid var(--eda-line);
+	border-radius: var(--eda-radius);
+	background: var(--eda-raised);
+}
+
+.eda-legend {
+	padding-inline: 0.25rem;
+	font-weight: var(--font-weight-semibold, 600);
+}
+
+.eda-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+	gap: var(--eda-gap);
+	align-items: start;
+}
+
+.eda-span {
+	grid-column: 1 / -1;
+}
+
+.eda-field {
+	display: grid;
+	gap: 0.375rem;
+	min-inline-size: 0;
+}
+
+.eda-field[data-invalid] .eda-input {
+	border-color: var(--eda-danger);
+}
+
+.eda-label {
+	font-size: 0.875rem;
+	font-weight: var(--font-weight-medium, 500);
+}
+
+.eda-choice {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	font-size: 0.9375rem;
+}
+
+.eda-key-status {
+	margin: 0;
+	font-size: 0.875rem;
+	color: var(--eda-text-subtle);
+}
+
+.eda-key-status[data-set] strong {
+	color: var(--eda-success);
+}
+
+/* In a narrow container, action buttons share the row so they stay easy to hit. */
+@container (inline-size < 30rem) {
+	.eda-actions .eda-button {
+		flex: 1 1 auto;
+	}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.eda-button,
+	.eda-input {
+		transition:
+			background-color 120ms ease,
+			border-color 120ms ease;
+	}
+}

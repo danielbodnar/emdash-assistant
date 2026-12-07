@@ -1,0 +1,8 @@
+# Packages come from the public npm registry, so anyone with the repository, and CI,
+# can install them without credentials.
+[install]
+registry = "https://registry.npmjs.org"
+
+# Socket checks every package at install time.
+[install.security]
+scanner = "@socketsecurity/bun-security-scanner"
