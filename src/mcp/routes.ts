@@ -76,10 +76,12 @@ const upsert = async (deps: ExtensionRouteDeps, input: UpsertInput): Promise<Mcp
 		createdAt: existing?.createdAt ?? stamp,
 		updatedAt: stamp,
 	};
-	const saved = await store.put(record);
-	if (existing && !sameHost(existing.url, saved.url)) {
-		await deps.secrets.delete(mcpSecretName(saved.id));
+	// Drop the credential before the new host is stored. If the delete fails,
+	// the save never happens, so the old secret can't be sent to the new host.
+	if (existing && !sameHost(existing.url, record.url)) {
+		await deps.secrets.delete(mcpSecretName(existing.id));
 	}
+	const saved = await store.put(record);
 	return viewOf(deps, saved);
 };
 

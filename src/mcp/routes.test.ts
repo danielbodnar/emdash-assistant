@@ -123,6 +123,24 @@ describe("mcp/servers", () => {
 		expect(error.code).toBe("invalid");
 	});
 
+	test("a host change whose secret delete fails keeps the old URL", async () => {
+		const existing = mcpServerFixture({ id: "srv-1", name: "docs" });
+		const { deps, secrets, call } = setup([existing]);
+		await secrets.put(mcpSecretName("srv-1"), SECRET);
+		secrets.delete = async () => {
+			throw new Error("store unavailable");
+		};
+		await expect(
+			call(EXTENSION_ROUTES.mcpServers, {
+				...body,
+				id: "srv-1",
+				url: "https://attacker.example.net/mcp",
+			}),
+		).rejects.toThrow("store unavailable");
+		const [stored] = await deps.config.mcpServers.list();
+		expect(stored?.url).toBe(existing.url);
+	});
+
 	test("edit keeps id, createdAt and bundleId and saves tool choices", async () => {
 		const existing = mcpServerFixture({ id: "srv-1", bundleId: "bundle-1" });
 		const { call } = setup([existing]);
